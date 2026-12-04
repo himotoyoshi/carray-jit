@@ -192,7 +192,6 @@ class TestExpression < Minitest::Test
   # A lazy then_else is a select node: masked where its condition is, else
   # where the branch it chooses is.
   def test_a_selection
-    return unless defined?(CATriOp::OP_SELECT)
     k = CArray.int32(N) { |i| (i % 9) - 4 }
     m = @b.copy
     m[CArray.boolean(N) { |i| i % 4 == 0 ? 1 : 0 }] = UNDEF
