@@ -37,6 +37,24 @@ version you have and a newer one.
      a release needs is said in the gemspec, and an entry says so only
      when the answer changes. -->
 
+## 0.1.8
+
+- Change: a local array in a block is made under the width names,
+  `CArray.float64(n)`, `CArray.int32(n)` and the rest. The C type names
+  (`CArray.double`, `CArray.float`, `CArray.int`, `CArray.complex` and
+  their kin) raise `Unsupported`, naming the width name to write instead.
+  Note that `CArray.float` is a float32 and `CArray.complex` a cmplx64.
+
+- Change: needs CArray 3.0.9 or later, with no upper bound, so it
+  installs alongside CArray 3.1.0, which 0.1.7 refused.
+
+- Change: a Complex scalar beside a float32 array gives a cmplx64, as
+  CArray from 3.0.9 does; it was a cmplx128.
+
+- Fix: the `carray-jit` cache command, run with a CArray checkout on the
+  load path through `-I`, names that checkout's version and looks after
+  its kernels. It took the version of the installed CArray gem instead.
+
 ## 0.1.7
 
 - Change: needs CArray 3.0.6 or later in the 3.0 series; install it
