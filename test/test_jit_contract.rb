@@ -23,7 +23,7 @@ class TestContract < Minitest::Test
     c = CArray.jit_contract { |i, j, k| a[i,k] * b[k,j] }
 
     assert_instance_of(CArray, c)
-    assert_equal([ni, nj], c.dim)
+    assert_equal([ni, nj], c.shape)
     assert_equal("float64", c.data_type_name)
     expected = (0...ni).map { |i|
       (0...nj).map { |j| (0...nk).sum { |k| a[i,k] * b[k,j] } } }
@@ -36,8 +36,8 @@ class TestContract < Minitest::Test
     b = CArray.float64(4, 2).seq!(1)
     straight = CArray.jit_contract { |i, j, k| a[i,k] * b[k,j] }
     swapped = CArray.jit_contract { |j, i, k| a[i,k] * b[k,j] }
-    assert_equal([3, 2], straight.dim)
-    assert_equal([2, 3], swapped.dim)
+    assert_equal([3, 2], straight.shape)
+    assert_equal([2, 3], swapped.shape)
     assert_equal(straight.transpose.to_a, swapped.to_a)
   end
 
@@ -47,7 +47,7 @@ class TestContract < Minitest::Test
     a = CArray.float64(3, 4).seq!(1)
     b = CArray.float64(3, 4).seq!(2)
     result = CArray.jit_contract { |i, k| a[i,k] * b[i,k] }
-    assert_equal([1], result.dim)
+    assert_equal([1], result.shape)
     assert_equal((0...3).sum { |i| (0...4).sum { |k| a[i,k] * b[i,k] } }, result[0])
   end
 
@@ -184,7 +184,7 @@ class TestContract < Minitest::Test
     a = CArray.float64(3, 3).seq!(1)
     result = CArray.jit_contract { |i, k| a[i,k] * a[k,k] }
     expected = (0...3).map { |i| (0...3).sum { |k| a[i,k] * a[k,k] } }
-    assert_equal([3], result.dim)
+    assert_equal([3], result.shape)
     assert_equal(expected, result.to_a)
   end
 
@@ -315,7 +315,7 @@ class TestContract < Minitest::Test
   def test_an_axis_may_be_walked_by_two_indices
     c = CArray.float64(5, 3).seq!(1)
     gram = CArray.jit_contract { |a, b, p| c[p,a] * c[p,b] }
-    assert_equal([3, 3], gram.dim)
+    assert_equal([3, 3], gram.shape)
     expected = (0...3).map { |a| (0...3).map { |b| (0...5).sum { |p| c[p,a] * c[p,b] } } }
     assert_equal(expected, gram.to_a)
   end
@@ -417,7 +417,7 @@ class TestContractNamedAxes < Minitest::Test
     y = CArray.float64(np, nk).seq!(0.5)
     result = CArray.jit_contract(:p) { |k| x[p,k] * y[p,k] }
 
-    assert_equal([np], result.dim)
+    assert_equal([np], result.shape)
     expected = (0...np).map { |p| (0...nk).sum { |k| x[p,k] * y[p,k] } }
     assert_equal(expected, result.to_a)
   end
@@ -429,9 +429,9 @@ class TestContractNamedAxes < Minitest::Test
     diagonal = CArray.jit_contract(:a) { square[a,a] }
     trace = CArray.jit_contract { |a| square[a,a] }
 
-    assert_equal([4], diagonal.dim)
+    assert_equal([4], diagonal.shape)
     assert_equal((0...4).map { |a| square[a,a] }, diagonal.to_a)
-    assert_equal([1], trace.dim)
+    assert_equal([1], trace.shape)
     assert_equal((0...4).sum { |a| square[a,a] }, trace[0])
   end
 
@@ -443,7 +443,7 @@ class TestContractNamedAxes < Minitest::Test
     right = CArray.float64(nb, nk, nj).seq!(0.5)
     result = CArray.jit_contract(:b, :i, :j) { |k| left[b,i,k] * right[b,k,j] }
 
-    assert_equal([nb, ni, nj], result.dim)
+    assert_equal([nb, ni, nj], result.shape)
     expected = (0...nb).map { |b|
       (0...ni).map { |i|
         (0...nj).map { |j| (0...nk).sum { |k| left[b,i,k] * right[b,k,j] } } } }
@@ -461,7 +461,7 @@ class TestContractNamedAxes < Minitest::Test
     swapped = CArray.jit_contract(:j, :i) { |k| a[i,k] * b[k,j] }
 
     assert_equal(convention.to_a, named.to_a)
-    assert_equal([2, 3], swapped.dim)
+    assert_equal([2, 3], swapped.shape)
     assert_equal(convention.transpose.to_a, swapped.to_a)
   end
 
@@ -470,7 +470,7 @@ class TestContractNamedAxes < Minitest::Test
   def test_every_index_named_sums_nothing
     x = CArray.float64(2, 3).seq!(1)
     result = CArray.jit_contract(:p, :k) { x[p,k] * x[p,k] }
-    assert_equal([2, 3], result.dim)
+    assert_equal([2, 3], result.shape)
     assert_equal(x.to_a.map { |row| row.map { |v| v * v } }, result.to_a)
   end
 
@@ -508,9 +508,9 @@ class TestContractNamedAxes < Minitest::Test
   def test_the_same_block_under_two_namings
     x = CArray.float64(2, 3).seq!(1)
     2.times do
-      assert_equal([2], CArray.jit_contract(:p) { |k| x[p,k] * x[p,k] }.dim)
-      assert_equal([2, 3], CArray.jit_contract(:p, :k) { x[p,k] * x[p,k] }.dim)
-      assert_equal([1], CArray.jit_contract { |p, k| x[p,k] * x[p,k] }.dim)
+      assert_equal([2], CArray.jit_contract(:p) { |k| x[p,k] * x[p,k] }.shape)
+      assert_equal([2, 3], CArray.jit_contract(:p, :k) { x[p,k] * x[p,k] }.shape)
+      assert_equal([1], CArray.jit_contract { |p, k| x[p,k] * x[p,k] }.shape)
     end
   end
 

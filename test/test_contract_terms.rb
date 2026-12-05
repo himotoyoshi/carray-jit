@@ -25,7 +25,7 @@ class TestContractTerms < Minitest::Test
     a, b = operands
     result = CArray::JIT.contract_terms([[a, [:i, :k]], [b, [:k, :j]]],
                                         free: [:i, :j])
-    assert_equal([3, 2], result.dim)
+    assert_equal([3, 2], result.shape)
     assert_equal(CArray.jit_contract { |i, j, k| a[i,k] * b[k,j] }.to_a,
                  result.to_a)
   end
@@ -37,7 +37,7 @@ class TestContractTerms < Minitest::Test
                                           free: [:i, :j])
     swapped = CArray::JIT.contract_terms([[a, [:i, :k]], [b, [:k, :j]]],
                                          free: [:j, :i])
-    assert_equal([2, 3], swapped.dim)
+    assert_equal([2, 3], swapped.shape)
     assert_equal(straight.transpose.to_a, swapped.to_a)
   end
 
@@ -48,7 +48,7 @@ class TestContractTerms < Minitest::Test
     diagonal = CArray::JIT.contract_terms([[q, [:d, :d]]], free: [:d])
     trace = CArray::JIT.contract_terms([[q, [:d, :d]]], free: [])
     assert_equal((0...3).map { |d| q[d,d] }, diagonal.to_a)
-    assert_equal([1], trace.dim)
+    assert_equal([1], trace.shape)
     assert_equal((0...3).sum { |d| q[d,d] }, trace[0])
   end
 
@@ -202,9 +202,9 @@ class TestContractTerms < Minitest::Test
     # And with none of a product's axes named, every index is summed: this is
     # `"ik,kj->"`, the total of the product rather than a cell of it.
     a, b = operands
-    total = (0...a.dim[0]).sum { |i|
-      (0...b.dim[1]).sum { |j|
-        (0...a.dim[1]).sum { |k| a[i,k] * b[k,j] }
+    total = (0...a.shape[0]).sum { |i|
+      (0...b.shape[1]).sum { |j|
+        (0...a.shape[1]).sum { |k| a[i,k] * b[k,j] }
       }
     }
     assert_in_delta(total,
@@ -322,7 +322,7 @@ class TestContractTerms < Minitest::Test
     step = CArray::JIT.contract_terms([first, second], free: [:i, :j])
     rebuilt = CArray::JIT.contract_terms([[step, [:i, :j]], third], free: [:i, :l])
 
-    assert_equal(whole.dim, rebuilt.dim)
+    assert_equal(whole.shape, rebuilt.shape)
     assert_operator((whole - rebuilt).abs.max, :<, 1e-12)
   end
 

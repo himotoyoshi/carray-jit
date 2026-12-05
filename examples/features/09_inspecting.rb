@@ -11,7 +11,7 @@ require "carray/jit"
 values = CArray.float64(16).seq!(1.0)
 
 def sweep (values)
-  CArray.jit_for(1...values.dim[0]) { |i| values[i] = Math.sqrt(values[i-1]) + 1.0 }
+  CArray.jit_for(1...values.shape[0]) { |i| values[i] = Math.sqrt(values[i-1]) + 1.0 }
 end
 
 kernel = sweep(values)

@@ -46,7 +46,7 @@ rounds_taken = CArray.int8(ROWS, COLUMNS)
 # never become arrays; `low` and `high` are the cell's bracket, which is why
 # the loop can end when this cell is done rather than when the last one is.
 def derive (temperature, humidity, dew_point, wet_bulb, rounds_taken)
-  rows, columns = temperature.dim
+  rows, columns = temperature.shape
   CArray.jit_for(rows, columns) { |j, i|
     air = temperature[j, i]
     saturation = 6.112 * Math.exp(17.67 * air / (air + 243.5))

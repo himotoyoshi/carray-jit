@@ -55,7 +55,7 @@ def solve (temperature, cc, dd, lower, diagonal, upper, n)
 end
 
 def draw (temperature, label)
-  n = temperature.dim[0]
+  n = temperature.shape[0]
   row = (0...72).map { |k|
     value = temperature[k * (n - 1) / 71]
     " .:-=+*#@"[[(value * 8).round, 8].min] || " "

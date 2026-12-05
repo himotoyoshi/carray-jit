@@ -14,7 +14,7 @@ require_relative "test_helper"
 class TestStencil < Minitest::Test
 
   def five_point (source, out)
-    rows, columns = source.dim
+    rows, columns = source.shape
     CArray.jit_for(1...(rows-1), 1...(columns-1)) { |i, j|
       out[i, j] = 0.25 * (source[i-1, j] + source[i+1, j] +
                           source[i, j-1] + source[i, j+1])
@@ -34,7 +34,7 @@ class TestStencil < Minitest::Test
 
   def test_the_result_has_the_shape_of_the_arrays
     source = CArray.float64(4, 7).seq!(1.0)
-    assert_equal([4, 7], CArray.jit_stencil(source) { |a| a[0, 0] }.dim)
+    assert_equal([4, 7], CArray.jit_stencil(source) { |a| a[0, 0] }.shape)
   end
 
   # ---------- the border ----------

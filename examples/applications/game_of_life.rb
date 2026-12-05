@@ -20,7 +20,7 @@ require "carray/jit"
 ROWS, COLUMNS = 24, 48
 
 def step (current, following)
-  rows, columns = current.dim
+  rows, columns = current.shape
   CArray.jit_for(1...(rows-1), 1...(columns-1)) { |i, j|
     neighbours = current[i-1, j-1] + current[i-1, j] + current[i-1, j+1] +
                  current[i,   j-1] +                   current[i,   j+1] +

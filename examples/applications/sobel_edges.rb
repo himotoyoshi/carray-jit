@@ -11,7 +11,7 @@ $LOAD_PATH.unshift(File.expand_path("../../lib", __dir__))
 require "carray/jit"
 
 def sobel (image, edges)
-  rows, columns = image.dim
+  rows, columns = image.shape
   CArray.jit_for(1...(rows-1), 1...(columns-1)) { |i, j|
     gx = (image[i-1, j+1] + 2.0 * image[i, j+1] + image[i+1, j+1]) -
          (image[i-1, j-1] + 2.0 * image[i, j-1] + image[i+1, j-1])

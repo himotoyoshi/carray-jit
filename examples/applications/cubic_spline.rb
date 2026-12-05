@@ -107,7 +107,7 @@ end
 # query point has to find its interval; `passes` bounds the bisection, and a
 # kernel that cannot fail to stop is the better kind.
 def evaluate (x, y, moment, n, query, value, derivative)
-  points = query.dim[0]
+  points = query.shape[0]
   passes = Math.log2(n).ceil + 1
 
   CArray.jit_for(points) { |k|
@@ -146,7 +146,7 @@ end
 # and the second kernel does every point the same way.  Fusing the two into a
 # single kernel is worth about 30% more, at that price.
 def resample (x, y, moment, n, query, value, derivative, interval)
-  points = query.dim[0]
+  points = query.shape[0]
 
   seed = 0
   seed += 1 while seed < n - 2 && x[seed+1] <= query[0]
@@ -293,7 +293,7 @@ def ruby_moments (x, y, n, work)
 end
 
 def ruby_evaluate (x, y, moment, n, query, value, derivative)
-  query.dim[0].times do |k|
+  query.shape[0].times do |k|
     lo, hi = 0, n - 2
     while lo < hi
       middle = (lo + hi + 1) / 2

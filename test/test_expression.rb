@@ -38,7 +38,7 @@ class TestExpression < Minitest::Test
   # is asked directly, the way CArray asks it.
   def computed? (view)
     plan = CArray::Fusion.plan(view)
-    out = CArray.new(plan.data_type, view.dim)
+    out = CArray.new(plan.data_type, view.shape)
     out.mask = 0 if plan.masked
     CArray.expression_evaluator.call(plan, out)
   end
@@ -55,7 +55,7 @@ class TestExpression < Minitest::Test
     walked = without_it { expression.call.to_ca }
     compiled = expression.call.to_ca
     assert_equal walked.data_type, compiled.data_type
-    assert_equal walked.dim, compiled.dim
+    assert_equal walked.shape, compiled.shape
     mask = walked.has_mask? ? walked.mask.to_a.flatten : Array.new(walked.elements, false)
     if walked.has_mask? || compiled.has_mask?
       assert compiled.has_mask?, "the compiled answer lost the mask"

@@ -128,7 +128,7 @@ The types are the ones CArray has, minus the two a kernel computes with neither 
 
 The C type names -- `float`, `double`, `complex`, `dcomplex`, `byte`, `short` and `int` -- are refused, in `CArray.double(n)` and in `CArray.new(:double, [n])` alike: a block is written in the width names, and the message names the one to write. Two of them are worth reading twice: `float` is a float32 and `complex` is a cmplx64, the opposite of what Ruby's own `Float` and `Complex` would suggest.
 
-`CArray.empty(data_type, dim)` is carray 3.0.2's spelling. A block is read rather than run, so a kernel takes it whatever version of CArray is loaded -- but calling it outside a kernel needs 3.0.2.
+`CArray.empty(data_type, shape)` is carray 3.0.2's spelling. A block is read rather than run, so a kernel takes it whatever version of CArray is loaded -- but calling it outside a kernel needs 3.0.2.
 
 The shape is **written out**: an integer, or integers joined by `+`, `-` and `*`, so `CArray.float64(2 * 4 + 1)` is a nine-cell array. A length worked out from the integers the block captured is computed when the kernel starts, and that array is allocated on the heap (see below). A length from an index, a local or a cell is refused -- there would be no C array to declare and no bound to check against -- and so is a length of zero or less.
 

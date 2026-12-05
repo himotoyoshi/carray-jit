@@ -929,7 +929,7 @@ class TestLocalArrays < Minitest::Test
   # spelling wanted one.  Written both ways -- the insertion sort spelled out,
   # and `sort(w)` -- and both held to the same Ruby loop.
   def median_reference (image)
-    rows, columns = image.dim
+    rows, columns = image.shape
     reference = CArray.float64(rows, columns)
     rows.times { |row| columns.times { |column|
       window = (-1..1).flat_map { |dr| (-1..1).map { |dc|

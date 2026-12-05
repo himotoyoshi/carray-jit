@@ -32,7 +32,7 @@ puts "  p (x) r   #{outer.to_a.inspect}"
 # the parameter list is where the axis order is stated -- and swapping two
 # parameters transposes.
 transposed = CArray.jit_contract { |j, i, k| a[i,k] * b[k,j] }
-puts "  swapped   #{transposed.dim.inspect} vs #{matmul.dim.inspect}"
+puts "  swapped   #{transposed.shape.inspect} vs #{matmul.shape.inspect}"
 
 # Assigning into an array of your own says where to put it instead.  It must
 # name exactly the free indices, and still does not decide what is summed.

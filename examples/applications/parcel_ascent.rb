@@ -64,7 +64,7 @@ lfc = CArray.float64(COLUMNS)
 el = CArray.float64(COLUMNS)
 
 def climb (pressure, environment, dewpoint, cape, cin, lcl, lfc, el)
-  columns, levels = environment.dim
+  columns, levels = environment.shape
   CArray.jit_for(columns) { |c|
     base = pressure[0]
     start = environment[c, 0]
@@ -156,7 +156,7 @@ puts format("  strongest column: CAPE %.0f J/kg with CIN %.0f J/kg",
 
 # The same climb in Ruby.
 def climb_in_ruby (pressure, environment, dewpoint)
-  columns, levels = environment.dim
+  columns, levels = environment.shape
   levels_a = pressure.to_a
   cape = Array.new(columns, 0.0)
   columns.times do |c|

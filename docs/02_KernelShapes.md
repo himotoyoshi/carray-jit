@@ -179,7 +179,7 @@ The offsets are written out — a literal, or arithmetic over literals — becau
 Written with the indices named, the same thing is [`jit_for`](#extents-steps-and-subscripts)'s:
 
 ```ruby
-rows, columns = image.dim
+rows, columns = image.shape
 smoothed = CArray.float64(rows, columns)
 CArray.jit_for(1...(rows-1), 1...(columns-1)) { |i, j|
   smoothed[i, j] = 0.25 * (image[i-1, j] + image[i+1, j] +

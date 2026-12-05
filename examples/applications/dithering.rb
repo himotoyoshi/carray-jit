@@ -36,7 +36,7 @@ end
 # against the branches that guard them, so the room is made in the array, not
 # in an `if`.
 def dither (image)
-  rows, columns = image.dim
+  rows, columns = image.shape
   out = CArray.int8(rows, columns)
   work = CArray.float64(rows + 1, columns + 2)
   work[0..-2, 1..-2] = image
@@ -61,8 +61,8 @@ ROWS, COLUMNS = 22, 72
 
 def show (bits, title)
   puts title
-  bits.dim[0].times do |y|
-    puts "  " + (0...bits.dim[1]).map { |x| bits[y, x] == 1 ? "@" : " " }.join
+  bits.shape[0].times do |y|
+    puts "  " + (0...bits.shape[1]).map { |x| bits[y, x] == 1 ? "@" : " " }.join
   end
   puts
 end
@@ -77,7 +77,7 @@ show(dither(image), "dithered, the error passed on")
 
 # The same walk in Ruby, at a size worth timing.
 def dither_in_ruby (image)
-  rows, columns = image.dim
+  rows, columns = image.shape
   out = Array.new(rows) { Array.new(columns, 0) }
   work = Array.new(rows + 1) { Array.new(columns + 2, 0.0) }
   rows.times { |y| columns.times { |x| work[y][x + 1] = image[y, x] } }
@@ -117,7 +117,7 @@ puts format("  %.1f ms compiled, %.0f ms in Ruby (%.0fx)",
 # either -- the walk is part of what the algorithm says, which is why this is
 # not a pass an expression over arrays could have been rearranged into.
 def dither_backwards (image)
-  rows, columns = image.dim
+  rows, columns = image.shape
   out = CArray.int8(rows, columns)
   work = CArray.float64(rows + 1, columns + 2)
   work[0..-2, 1..-2] = image

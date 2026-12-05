@@ -19,7 +19,7 @@ class TestIndexDependentRanges < Minitest::Test
   # Example 4 of PROPOSAL_LOCAL_ARRAYS: a 3x3 solve per cell.  The proposal
   # had to write both triangular loops as `if`, and this is the pair.
   def solve (coefficients, triangular)
-    ny, nx = coefficients.dim[0, 2]
+    ny, nx = coefficients.shape[0, 2]
     x = CArray.float64(ny, nx, 3)
     if triangular
       CArray.jit_for(ny, nx) { |i, j|

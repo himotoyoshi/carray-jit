@@ -34,7 +34,7 @@ cube = doubled(cube_in, cube_out)
 
 puts "one block, a run of cells and a cube of them"
 puts "  loop axes            #{flat.rank} and #{cube.rank}"
-puts "  arrays keep shape    #{flat_out.dim.inspect} and #{cube_out.dim.inspect}"
+puts "  arrays keep shape    #{flat_out.shape.inspect} and #{cube_out.shape.inspect}"
 puts "  one compiled kernel  #{flat.equal?(cube)}"
 puts "  answers              #{flat_out.to_a == (flat_in * 2.0).to_a} and " \
      "#{cube_out.to_a == (cube_in * 2.0).to_a}"

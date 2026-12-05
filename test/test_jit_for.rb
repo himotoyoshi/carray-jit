@@ -112,10 +112,10 @@ class TestJitFor < Minitest::Test
     assert_equal(expected.to_a, values.to_a)
   end
 
-  # An extent may be a plain count, so a whole array is jit_for(*array.dim).
+  # An extent may be a plain count, so a whole array is jit_for(*array.shape).
   def test_extent_may_be_a_count
     values = CArray.float64(3, 4)
-    CArray.jit_for(*values.dim) { |i, j| values[i, j] = 1.0 * i * 10 + j }
+    CArray.jit_for(*values.shape) { |i, j| values[i, j] = 1.0 * i * 10 + j }
     assert_equal([[0.0, 1.0, 2.0, 3.0],
                   [10.0, 11.0, 12.0, 13.0],
                   [20.0, 21.0, 22.0, 23.0]], values.to_a)
@@ -290,7 +290,7 @@ class TestJitFor < Minitest::Test
   def test_element_wise_work_at_rank_two
     source = CArray.float64(4, 5).seq!
     result = CArray.float64(4, 5)
-    CArray.jit_for(*source.dim) { |i, j| result[i, j] = Math.sqrt(source[i, j]) }
+    CArray.jit_for(*source.shape) { |i, j| result[i, j] = Math.sqrt(source[i, j]) }
     4.times { |i| 5.times { |j|
       assert_bits_equal(Math.sqrt(source[i, j]), result[i, j], "cell #{i},#{j}") } }
   end

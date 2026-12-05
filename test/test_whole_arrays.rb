@@ -91,7 +91,7 @@ class TestWholeArrays < Minitest::Test
     result = CArray.float64(2, 3, 4)
     cubic = CArray.jit_each { result = source[] * 2.0 }
     assert_equal(46.0, result[1, 2, 3])
-    assert_equal([2, 3, 4], result.dim, "the shape is the arrays', not the loop's")
+    assert_equal([2, 3, 4], result.shape, "the shape is the arrays', not the loop's")
   end
 
   # How many axes the loop has is a property of who drives it, not of the
@@ -272,7 +272,7 @@ class TestWholeArrays < Minitest::Test
     matrix = CArray.float64(2, 3).seq!
     row = CArray.float64(1, 3).seq!(10.0, 10.0)
     result = CArray.jit_map { matrix * row }
-    assert_equal([2, 3], result.dim)
+    assert_equal([2, 3], result.shape)
     assert_equal((matrix * row).to_a, result.to_a)
   end
 

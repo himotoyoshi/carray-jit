@@ -31,7 +31,7 @@ puts "  slice of a slice  #{array[5..14].to_a.inspect}"
 source = CArray.float64(4, 3).seq!(1.0)
 transposed = source.transpose
 result = CArray.float64(3, 4)
-CArray.jit_for(*transposed.dim) { |i, j| result[i, j] = transposed[i, j] * 2.0 }
+CArray.jit_for(*transposed.shape) { |i, j| result[i, j] = transposed[i, j] * 2.0 }
 puts "  transposed read   #{result.to_a == (source.transpose * 2.0).to_a}"
 
 # A view with no stride expression -- a gather, say -- cannot be addressed

@@ -65,7 +65,7 @@ class TestViews < Minitest::Test
     matrix = CArray.float64(4, 3).seq!
     transposed = matrix.transpose
     result = CArray.float64(3, 4)
-    CArray.jit_for(*transposed.dim) { |i, j| result[i, j] = transposed[i, j] * 2.0 }
+    CArray.jit_for(*transposed.shape) { |i, j| result[i, j] = transposed[i, j] * 2.0 }
     3.times { |i| 4.times { |j| assert_equal(matrix[j, i] * 2.0, result[i, j]) } }
   end
 

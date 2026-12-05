@@ -43,7 +43,7 @@ class TestSweep < Minitest::Test
     m = CArray.float64(2, 3, 4).seq!
     out = CArray.float64(2, 3, 4)
     CArray.jit_each { out = m + 1.0 }
-    assert_equal([2, 3, 4], out.dim)
+    assert_equal([2, 3, 4], out.shape)
     assert_equal((m + 1.0).to_a, out.to_a)
   end
 

@@ -17,7 +17,7 @@ class TestReductions < Minitest::Test
 
   def test_row_sums
     source = matrix
-    rows, columns = source.dim
+    rows, columns = source.shape
     total = CArray.float64(rows)
     CArray.jit_for(rows) { |i|
       accumulator = 0.0
@@ -31,7 +31,7 @@ class TestReductions < Minitest::Test
 
   def test_row_maxima
     source = matrix
-    rows, columns = source.dim
+    rows, columns = source.shape
     peak = CArray.float64(rows)
     CArray.jit_for(rows) { |i|
       best = source[i, 0]
@@ -43,7 +43,7 @@ class TestReductions < Minitest::Test
 
   def test_column_sums
     source = matrix
-    rows, columns = source.dim
+    rows, columns = source.shape
     total = CArray.float64(columns)
     CArray.jit_for(columns) { |j|
       accumulator = 0.0
@@ -153,7 +153,7 @@ class TestReductions < Minitest::Test
 
   def test_count_and_product
     values = CArray.float64(3, 4).seq!(1)
-    rows, columns = values.dim
+    rows, columns = values.shape
     counted = CArray.int64(rows)
     product = CArray.float64(rows)
     CArray.jit_for(rows) { |i|
@@ -279,7 +279,7 @@ class TestReductions < Minitest::Test
   # it -- a[i, 0] and a[i, j] on the same array is ordinary.
   def test_a_fixed_subscript
     source = matrix
-    rows, columns = source.dim
+    rows, columns = source.shape
     difference = CArray.float64(rows)
     CArray.jit_for(rows) { |i|
       accumulator = 0.0
@@ -333,7 +333,7 @@ class TestReductions < Minitest::Test
   def test_masks_accumulate_through_a_reduction
     source = CArray.float64(2, 3).seq!(1)
     source[0, 1] = UNDEF
-    rows, columns = source.dim
+    rows, columns = source.shape
     total = CArray.float64(rows)
     CArray.jit_for(rows) { |i|
       accumulator = 0.0
