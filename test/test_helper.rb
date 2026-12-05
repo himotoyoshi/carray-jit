@@ -43,15 +43,18 @@ require "carray/jit"
 # loop, to the last bit.  `fastmath` is the licence to differ in the last
 # bits, so the suite runs without it, which is what the setting is for.
 #
-# A test about what the licence does asks for the process default at its
-# start, and every test is given the suite's setting back when it ends.
+# A test about what the licence does takes it at its start, and every test
+# is given the suite's setting back when it ends.
 CArray::JIT.fastmath = false
 
 module SuiteFastmath
 
-  # What the process would have had: true, unless CARRAY_JIT_FASTMATH=0.
-  def take_the_default_fastmath
-    CArray::JIT.fastmath = nil
+  # True, which is what a process has unless CARRAY_JIT_FASTMATH=0.  Said
+  # outright rather than read from the environment, so that these tests
+  # mean the same thing in a run that sets the variable.  That the variable
+  # decides the default is test_fastmath.rb's to say.
+  def take_the_fastmath_licence
+    CArray::JIT.fastmath = true
   end
 
   def after_teardown

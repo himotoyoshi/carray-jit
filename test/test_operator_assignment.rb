@@ -18,7 +18,7 @@ class TestOperatorAssignment < Minitest::Test
 
   # The accumulator is still a fold, so it is still split into partial sums.
   def test_a_fold_written_with_it_is_still_split
-    take_the_default_fastmath
+    take_the_fastmath_licence
     values = CArray.float64(64).seq!(1.0)
     out = CArray.float64(1)
     kernel = CArray.jit_for(1) { |i|

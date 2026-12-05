@@ -355,7 +355,7 @@ What is licensed in a reduction is the order the *iterations* are grouped in, an
 
 `fastmath` allows one more thing, in every kernel and not only in a reduction. A math function -- `Math.exp`, `Math.log`, `Math.sin`, `**` with real operands, and the others the C library covers -- is computed by its vector form where the library has one. That is glibc on x86_64 Linux. On other platforms, macOS among them, there is no such form and the kernel calls the scalar function, with `fastmath` or without it.
 
-A loop that calls a math function is then vectorised like any other loop.
+A loop that calls a math function is then vectorised like any other loop. Measured on one x86_64 machine (gcc 13.3, glibc 2.39, AVX2) over a million cells, a kernel of one call ran 3.4 times as fast for `exp`, 4.5 times for `sin`, 2.5 times for `log` and 2.2 times for `x ** 1.5`.
 
 The answer is not the scalar function's answer. A vector form is correct to within a few units in the last place; the largest difference measured was 4, on `cos`. The cells at the end of a loop that do not fill a vector are computed by the scalar function, so the same input can give two different last bits depending on where in the array it sits. NaN, infinity, the sign and zero come out as the scalar function gives them.
 

@@ -30,7 +30,8 @@ class TestFastmath < Minitest::Test
   end
 
   def test_it_is_true_unless_the_environment_says_otherwise
-    take_the_default_fastmath
+    # nil is "not said", which is what a process starts with.
+    CArray::JIT.fastmath = nil
     assert_equal ENV["CARRAY_JIT_FASTMATH"] != "0", CArray::JIT.fastmath
   end
 

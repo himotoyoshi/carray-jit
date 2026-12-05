@@ -36,7 +36,7 @@ class TestSummationOrder < Minitest::Test
   # the Ruby loop.  Its answer is the better of the two here: the row cancels,
   # and splitting the accumulation is what limits that.
   def test_the_licence_is_taken_by_default
-    take_the_default_fastmath
+    take_the_fastmath_licence
     length = 4096
     values = cancelling_row(length)
 

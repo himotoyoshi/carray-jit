@@ -16,7 +16,7 @@ require_relative "test_helper"
 class TestReassociation < Minitest::Test
 
   def setup
-    take_the_default_fastmath
+    take_the_fastmath_licence
   end
 
   def row_sum (values, length, **licence)
