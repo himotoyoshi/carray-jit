@@ -511,9 +511,16 @@ class TestExpression < Minitest::Test
     # The answer is compared against the eager kernel, so it has to be built
     # the way the eager kernel was.  The Prism front end answers to a Ruby
     # loop instead, and wants the opposite on contraction.
-    CArray::BUILD_FLAGS.split.each do |flag|
+    #
+    # -march=native is the one flag that can be left out: CARRAY_MARCH_NATIVE=0
+    # takes it out of everything this gem compiles.
+    flags = CArray::BUILD_FLAGS.split
+    flags -= ["-march=native"] if CArray::JIT::Compiler::MARCH_NATIVE.empty?
+    flags.each do |flag|
       assert_includes CArray::JIT::Expression::FLAGS, flag
     end
+    assert_equal CArray::JIT::Compiler::FLAGS.include?("-march=native"),
+                 CArray::JIT::Expression::FLAGS.include?("-march=native")
     refute_includes CArray::JIT::Expression::FLAGS, "-ffp-contract=off"
     assert_includes CArray::JIT::Compiler::FLAGS, "-ffp-contract=off"
   end

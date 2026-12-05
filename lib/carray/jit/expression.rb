@@ -49,7 +49,13 @@ class CArray
       # statements: on x86 with -march=native, `a * b + c` lost a rounding in
       # 3296 of 30000 cells.  -ffp-contract=on keeps a contraction inside a
       # node's own body, as CArray's kernel has it, and none between nodes.
-      FLAGS = ["-fPIC", "-shared", *CArray::BUILD_FLAGS.split,
+      #
+      # -march=native is the one flag of CArray's that is not always taken:
+      # `CARRAY_MARCH_NATIVE=0` leaves it out of everything this gem compiles
+      # (see Compiler::MARCH_NATIVE).
+      FLAGS = ["-fPIC", "-shared",
+               *(CArray::BUILD_FLAGS.split - ["-march=native"]),
+               *Compiler::MARCH_NATIVE,
                "-ffp-contract=on", *DYNAMIC_LOOKUP].freeze
 
       C_TYPES = {

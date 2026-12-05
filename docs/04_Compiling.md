@@ -221,6 +221,9 @@ carray_jit_contiguous (char **pointers, int64_t *strides, int64_t *bounds, ...)
 | `CARRAY_JIT_CACHE_MAX_AGE_DAYS` | Days an unused environment's directory is kept (default 30) |
 | `CARRAY_JIT_CC` | C compiler (default `RbConfig::CONFIG["CC"]`) |
 | `CARRAY_JIT_REASSOCIATE` | `0` makes the serial accumulator the default for the process |
+| `CARRAY_MARCH_NATIVE` | `0` compiles without `-march=native` |
+
+Kernels, C functions and the expression evaluator are compiled with `-march=native` when CArray itself was built with it, which is CArray's default. The flag lets the compiler use the instruction sets of the machine it runs on. A CArray installed with `CARRAY_MARCH_NATIVE=0` or `--disable-march-native` was built without the flag, and carray-jit then compiles without it too. `CARRAY_MARCH_NATIVE` is the variable CArray reads when it is installed. carray-jit compiles when the program runs, and it reads the same variable when the gem is loaded: `CARRAY_MARCH_NATIVE=0` in the environment of a program leaves the flag out of everything carray-jit compiles, also where CArray was built with it.
 
 ## A site answered from somewhere else
 

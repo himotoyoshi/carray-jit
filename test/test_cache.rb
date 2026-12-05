@@ -1,6 +1,7 @@
 require_relative "test_helper"
 require "tmpdir"
 require "rbconfig"
+require "open3"
 
 class TestCache < Minitest::Test
 
@@ -187,6 +188,34 @@ class TestCache < Minitest::Test
         $LOAD_PATH.delete(lib)
       end
     end
+  end
+
+  # Everything compiled here takes `-march=native` from CArray: with it
+  # where CArray was built with it, without it where CArray was built
+  # without.
+  def test_the_flags_follow_carray_on_march_native
+    built_native = CArray::BUILD_FLAGS.split.include?("-march=native")
+    expected = ENV["CARRAY_MARCH_NATIVE"] != "0" && built_native
+    assert_equal(expected, CArray::JIT::Compiler::FLAGS.include?("-march=native"))
+    assert_equal(expected, CArray::JIT::Expression::FLAGS.include?("-march=native"))
+  end
+
+  # And `CARRAY_MARCH_NATIVE=0`, the variable CArray reads when it is built,
+  # leaves it out whatever CArray has.  The variable is read when the gem is
+  # loaded, so this asks a child process.
+  def test_march_native_can_be_left_out
+    program = 'require "carray/jit"; ' \
+              'puts CArray::JIT::Compiler::FLAGS.join(" "); ' \
+              'puts CArray::JIT::Expression::FLAGS.join(" ")'
+    output, status = Open3.capture2e({ "CARRAY_MARCH_NATIVE" => "0" },
+                                     RbConfig.ruby, "-W0", *$LOAD_PATH.flat_map { |path| ["-I", path] },
+                                     "-e", program)
+    assert status.success?, output
+    kernel_flags, expression_flags = output.lines.map(&:split)
+    refute_includes(kernel_flags, "-march=native")
+    refute_includes(expression_flags, "-march=native")
+    assert_includes(kernel_flags, "-fno-math-errno")
+    assert_includes(expression_flags, "-fno-math-errno")
   end
 
   # `-march=native` names a target the flag's own text does not carry, and

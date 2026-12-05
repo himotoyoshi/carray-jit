@@ -77,8 +77,34 @@ class CArray
       # error slot.  gcc keeps a branch for `errno` in a loop that calls `sqrt`
       # without it, and a loop with a branch is not vectorised; clang on macOS
       # assumes this already.  The values computed are the same either way.
+      #
+      # -march=native lets the compiler use every instruction set of the
+      # machine it runs on -- AVX2 or AVX-512 on x86_64 -- where the baseline
+      # is the oldest CPU of the architecture.  A kernel is compiled on the
+      # machine that runs it, so the two CPUs are the same one.  It follows
+      # CArray: a CArray built without the flag (`CARRAY_MARCH_NATIVE=0`, or
+      # `--disable-march-native`) is one whose owner chose not to depend on
+      # the build machine, and nothing here is compiled with it either.
+      #
+      # `CARRAY_MARCH_NATIVE=0` is the same variable CArray reads when it is
+      # built.  This gem compiles when the program runs, so it reads the
+      # variable then: with `0`, a CArray that was built with the flag is
+      # still joined by objects compiled without it.  Expression::FLAGS reads
+      # this constant too, so the kernels, the C functions and the expression
+      # evaluator all agree.
+      #
+      # -ffp-contract=off above still keeps a multiply and an add from being
+      # fused where the wider target has an instruction for it.  What the flag
+      # selected is part of the cache key (see #target_identity), which costs
+      # one run of the compiler per process.
+      MARCH_NATIVE =
+        (ENV["CARRAY_MARCH_NATIVE"] != "0" &&
+         CArray.const_defined?(:BUILD_FLAGS) &&
+         CArray::BUILD_FLAGS.split.include?("-march=native") ?
+           ["-march=native"] : []).freeze
+
       FLAGS = ["-O3", "-fPIC", "-shared", "-ffp-contract=off", "-fwrapv",
-               "-fno-math-errno", *SYMBOLIC].freeze
+               "-fno-math-errno", *MARCH_NATIVE, *SYMBOLIC].freeze
 
       # A compiled body calls a function borrowed with `jit_extern` by name,
       # and the library it came from is one the process opened -- which is
@@ -369,8 +395,7 @@ class CArray
         # sets together, so one probe answers all of it.
         #
         # Costs a compiler run, so it is only paid when a flag actually says
-        # `native` -- the kernel path names no such flag and pays nothing --
-        # and then once per process for each set of flags.
+        # `native`, and then once per process for each set of flags.
         def target_identity (flags)
           native = flags.select { |flag| flag =~ NATIVE_FLAGS }
           return "" if native.empty?
