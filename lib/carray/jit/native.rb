@@ -61,6 +61,28 @@ class CArray
 
       POINTER_SIZE = Fiddle::SIZEOF_VOIDP
 
+      # The values each integer type holds on this machine, by the names above.
+      INTEGER_RANGES = {
+        char:       [true,  Fiddle::SIZEOF_CHAR],
+        uchar:      [false, Fiddle::SIZEOF_CHAR],
+        short:      [true,  Fiddle::SIZEOF_SHORT],
+        ushort:     [false, Fiddle::SIZEOF_SHORT],
+        int:        [true,  Fiddle::SIZEOF_INT],
+        uint:       [false, Fiddle::SIZEOF_INT],
+        long:       [true,  Fiddle::SIZEOF_LONG],
+        ulong:      [false, Fiddle::SIZEOF_LONG],
+        long_long:  [true,  Fiddle::SIZEOF_LONG_LONG],
+        ulong_long: [false, Fiddle::SIZEOF_LONG_LONG],
+      }.to_h { |name, (signed, bytes)|
+        bits = bytes * 8
+        [name, signed ? (-(1 << (bits - 1))..(1 << (bits - 1)) - 1) : (0..(1 << bits) - 1)]
+      }.freeze
+
+      # True for an object that is an address the caller made on purpose.
+      def self.address? (object)
+        object.is_a?(Fiddle::Pointer)
+      end
+
       # What a library is, for a caller that was handed one.  `jit_extern`'s
       # `from:` takes one of these as it stands.
       Library = Fiddle::Handle

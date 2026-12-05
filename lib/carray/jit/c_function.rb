@@ -321,7 +321,10 @@ class CArray
                                       name: label.to_s)
         arrays = []
         prepared = arguments.zip(@parameters).map { |argument, type|
-          next argument unless type.indexable? && argument.is_a?(CArray)
+          unless type.indexable? && argument.is_a?(CArray)
+            check_plain_argument(argument, type)
+            next argument
+          end
           buffer = check_array(argument, type)
           arrays << [argument, buffer, type]
           buffer
@@ -388,7 +391,10 @@ class CArray
         arrays = []
         prepared = arguments.zip(@parameters).map { |argument, type|
           next pack_complex(argument, type) if type.complex?
-          next argument unless type.indexable? && argument.is_a?(CArray)
+          unless type.indexable? && argument.is_a?(CArray)
+            check_plain_argument(argument, type)
+            next argument
+          end
           buffer = check_array(argument, type)
           arrays << [argument, buffer, type]
           buffer
@@ -712,6 +718,33 @@ class CArray
           raise Error, "#{label} reported #{code}, which is no failure it " \
                        "was compiled to report" unless message
           raise RuntimeError, message
+        end
+      end
+
+      # What an argument that is not a CArray has to be, checked before the C
+      # is reached.  The layer below hands a pointer parameter whatever it is
+      # given -- an Integer as an address, a String as its bytes -- so a number
+      # passed where an array was meant was read as an address and the process
+      # stopped on a segmentation fault.  A pointer to numbers takes a CArray,
+      # `nil` for a null pointer, or an address object the caller made on
+      # purpose; anything else is refused here.
+      #
+      # An Integer for an integer parameter is checked against the range of the
+      # parameter, as Ruby checks one handed to its own C functions: 300 for a
+      # `uint8_t` arrived as 44 and -1 as 255.  A Float there is left to the
+      # layer, which truncates it as Ruby does.
+      def check_plain_argument (argument, type)
+        if type.indexable?
+          return if argument.nil? || Native.address?(argument)
+          raise TypeError,
+                "`#{type.text}` takes a CArray, or nil for a null pointer, " \
+                "and this is #{argument.is_a?(Numeric) ? "the number #{argument}" : "of class #{argument.class}"}"
+        end
+        range = Native::INTEGER_RANGES[type.abi]
+        if range && argument.is_a?(Integer) && !range.cover?(argument)
+          raise RangeError,
+                "`#{type.text}` holds #{range.begin} to #{range.end}, and " \
+                "this is #{argument}"
         end
       end
 
@@ -1078,6 +1111,7 @@ class CArray
       # belong to whatever will call it.  `void *params` is the point of the
       # exercise, not an edge of it.
       def extern (prototype, from: nil, &block)
+        refuse_outside_the_main_ractor
         if block
           raise Unsupported,
                 "`jit_extern` finds a function already compiled, so a body " \
@@ -1114,6 +1148,7 @@ class CArray
       # site's and does not change -- which is the key `read_block` already
       # caches a block's source under.
       def call_here (prototype, block)
+        refuse_outside_the_main_ractor
         site = RubyVM::InstructionSequence.of(block) if
           defined?(RubyVM::InstructionSequence)
         entry = site && call_sites[site]
@@ -1177,6 +1212,7 @@ class CArray
       attr_accessor :call_provider
 
       def function (prototype, declared_parameters: nil, &block)
+        refuse_outside_the_main_ractor
         unless block
           raise Unsupported,
                 "a function is compiled from a block, and none was given -- " \

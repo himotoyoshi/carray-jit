@@ -2022,6 +2022,7 @@ class CArray
       # Recovering a block's source means parsing the whole file it lives in,
       # which is far too expensive to repeat per call.
       def read_block (block)
+        refuse_outside_the_main_ractor
         sequence = RubyVM::InstructionSequence.of(block) if
           defined?(RubyVM::InstructionSequence)
         return BlockReader.read(block) unless sequence

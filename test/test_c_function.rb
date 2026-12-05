@@ -1,6 +1,8 @@
 require_relative "test_helper"
 require "fileutils"
 require "tmpdir"
+require "open3"
+require "rbconfig"
 
 # A kernel can call a C function the block closed over.
 #
@@ -1345,6 +1347,87 @@ class TestCFunction < Minitest::Test
       f.call(CArray.int32(2).seq!)
     end
     assert_match(/takes a float64 array, and this one is int32/, error.message)
+  end
+
+  # A pointer to numbers takes a CArray.  The layer below takes an Integer
+  # as an address and a String as its bytes, so a number passed where an
+  # array was meant used to stop the process on a segmentation fault.
+  def test_a_number_where_a_pointer_takes_an_array
+    f = CArray.jit_function("double (*)(const double *c)") { |c| c[0] }
+    [9.0, 12345].each do |number|
+      error = assert_raises(TypeError) { f.call(number) }
+      assert_match(/takes a CArray, or nil for a null pointer, and this is the number/,
+                   error.message)
+    end
+  end
+
+  def test_a_string_or_an_array_where_a_pointer_takes_an_array
+    f = CArray.jit_function("double (*)(const double *c)") { |c| c[0] }
+    ["abcdefgh", [1.0, 2.0]].each do |value|
+      error = assert_raises(TypeError) { f.call(value) }
+      assert_match(/and this is of class #{value.class}/, error.message)
+    end
+  end
+
+  # nil is still the null pointer, for a body that asks whether one came.
+  def test_nil_is_the_null_pointer
+    f = CArray.jit_function("double (*)(const double *c)") { |c| c ? c[0] : -1.0 }
+    assert_equal(-1.0, f.call(nil))
+    assert_equal(3.0, f.call(CArray.float64(1) { 3.0 }))
+  end
+
+  def test_the_same_check_where_jit_call_reads_a_local
+    out = 4096
+    values = CArray.float64(2).seq!
+    n = 2
+    assert_raises(TypeError) do
+      CArray.jit_call("void (*)(double *out, const double *values, size_t n)") {
+        n.times { |i| out[i] = values[i] * 2.0 }
+      }
+    end
+  end
+
+  # An Integer outside what the parameter holds used to wrap: 300 for a
+  # `uint8_t` arrived as 44 and -1 as 255.
+  def test_an_integer_outside_the_range_of_its_parameter
+    narrow = CArray.jit_function("int64_t (*)(uint8_t a)") { |a| a + 0 }
+    assert_equal(255, narrow.call(255))
+    assert_equal(0, narrow.call(0))
+    [300, -1].each do |value|
+      error = assert_raises(RangeError) { narrow.call(value) }
+      assert_match(/`uint8_t` holds 0 to 255, and this is #{value}/, error.message)
+    end
+    signed = CArray.jit_function("int64_t (*)(int32_t a)") { |a| a + 0 }
+    assert_equal(-2**31, signed.call(-2**31))
+    assert_raises(RangeError) { signed.call(2**31) }
+    count = CArray.jit_function("int64_t (*)(size_t n)") { |n| 1 }
+    assert_raises(RangeError) { count.call(-1) }
+  end
+
+  # The layer that calls C makes no call from a Ractor other than the main
+  # one, so every entry that compiles or calls says so there.  Run in a
+  # child process: a Ractor started inside this suite did not come back.
+  def test_another_ractor_is_refused_by_name
+    program = <<~'PROGRAM'
+      require "carray/jit"
+      [
+        Ractor.new { CArray.jit_function("double (*)(double)") { |t| t * t } },
+        Ractor.new { CArray.jit_extern("double cos(double)") },
+        Ractor.new { x = CArray.float64(3).seq!; CArray.jit_map { x * 2 } },
+        Ractor.new { n = 1; CArray.jit_call("int64_t (*)(int64_t n)") { n + 1 } },
+      ].each do |ractor|
+        begin
+          ractor.respond_to?(:value) ? ractor.value : ractor.take
+          puts "no error"
+        rescue Ractor::RemoteError => error
+          puts "#{error.cause.class}: #{error.cause.message}"
+        end
+      end
+    PROGRAM
+    output, status = Open3.capture2e(RbConfig.ruby, "-W0", "-Ilib", "-e", program)
+    assert status.success?, output
+    refused = output.lines.grep(/\ACArray::JIT::Unsupported: .*in the main Ractor only/)
+    assert_equal 4, refused.size, output
   end
 
   # A length is checked where the declaration carried one.  C's own rule is
