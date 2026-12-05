@@ -1369,6 +1369,41 @@ class TestCFunction < Minitest::Test
     end
   end
 
+  # A body that indexes a pointer and never asks about it reads through
+  # whatever it is handed, so nil for that parameter stopped the process.
+  def test_nil_for_a_pointer_the_body_indexes_without_asking
+    f = CArray.jit_function("double (*)(const double *c)") { |c| c[0] }
+    error = assert_raises(TypeError) { f.call(nil) }
+    assert_match(/is given nil, and the body indexes it without asking/, error.message)
+    assert_equal(3.0, f.call(CArray.float64(1) { 3.0 }))
+  end
+
+  # Asked about, or not used at all, it may be nil.
+  def test_nil_for_a_pointer_the_body_asks_about_or_does_not_use
+    objective = CArray.jit_function(
+      "double (*)(const double *x, double *grad)") { |x, grad|
+      if grad
+        grad[0] = 2.0 * x[0]
+      end
+      x[0] * x[0]
+    }
+    x = CArray.float64(1) { 3.0 }
+    assert_equal(9.0, objective.call(x, nil))
+    assert_raises(TypeError) { objective.call(nil, nil) }
+    unused = CArray.jit_function("double (*)(double t, const double *c)") { |t, c| t * 2 }
+    assert_equal(4.0, unused.call(2.0, nil))
+  end
+
+  def test_nil_where_jit_call_reads_a_local_the_body_indexes
+    out = nil
+    n = 2
+    assert_raises(TypeError) do
+      CArray.jit_call("void (*)(double *out, size_t n)") {
+        n.times { |i| out[i] = 1.0 }
+      }
+    end
+  end
+
   # nil is still the null pointer, for a body that asks whether one came.
   def test_nil_is_the_null_pointer
     f = CArray.jit_function("double (*)(const double *c)") { |c| c ? c[0] : -1.0 }

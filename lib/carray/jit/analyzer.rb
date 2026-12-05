@@ -265,6 +265,11 @@ class CArray
       COMPARISON_OPERATORS = [:<, :<=, :>, :>=, :==, :!=].freeze
 
       attr_reader :parameter_names, :pointer_names, :address_arrays,
+                  # The pointer parameters the body reaches through with a
+                  # subscript, and the ones it asks about (`if p`, `p.nil?`).
+                  # One that is indexed and never asked about has to be
+                  # there, which is what a call from Ruby checks.
+                  :indexed_pointers, :asked_pointers,
                   :address_parameters, :random_names, :assigned_parameters
       # An offset that is an integer here rather than when the kernel runs.
       # A literal is one; so is arithmetic over literals, which is the same
@@ -540,6 +545,8 @@ class CArray
         @parameter_names = []
         @assigned_parameters = []
         @pointer_names = []
+        @indexed_pointers = []
+        @asked_pointers = []
         @address_arrays = []
         @address_parameters = {}
         @random_names = []
@@ -3118,6 +3125,7 @@ class CArray
         name = captured_name(receiver)
         return nil unless name && @pointers.key?(name)
         return nil if @local_names.include?(name)
+        @asked_pointers << name unless @asked_pointers.include?(name)
         PointerTest.new(name, null, location)
       end
 
@@ -3396,6 +3404,7 @@ class CArray
             "`#{name}` is a pointer, so it takes one index", node.location)
         end
         @pointer_names << name unless @pointer_names.include?(name)
+        @indexed_pointers << name unless @indexed_pointers.include?(name)
         index = build(arguments.first)
         refuse_undeclared_cell(name, index, node.location)
         [name, index]

@@ -120,7 +120,7 @@ class CArray
                       block: nil, c_source: nil, origin: nil,
                       definition: nil, helpers: nil, takes_error: false,
                       raise_messages: {}, dependencies: [], shim: nil,
-                      error_state: nil)
+                      error_state: nil, required_pointers: [])
         # The name the declaration gave, which is what a reader wrote and
         # what an error should say.  It is nil where the declaration gave
         # none -- `double (*)(double)` names no function.
@@ -148,6 +148,10 @@ class CArray
         # into the flag in its own object.
         @takes_error = takes_error
         @raise_messages = raise_messages
+        # The positions of the pointer parameters the body indexes and
+        # never asks about.  Empty for a function found in a library,
+        # whose body is not known here.
+        @required_pointers = required_pointers
         @origin = origin
         # What the object answers when asked where this thread's flag, hook
         # and stand-in stand.  Nil when the body can neither divide by zero
@@ -320,9 +324,9 @@ class CArray
                                       @return_type.abi, release_gvl: true,
                                       name: label.to_s)
         arrays = []
-        prepared = arguments.zip(@parameters).map { |argument, type|
+        prepared = arguments.zip(@parameters).each_with_index.map { |(argument, type), position|
           unless type.indexable? && argument.is_a?(CArray)
-            check_plain_argument(argument, type)
+            check_plain_argument(argument, type, position)
             next argument
           end
           buffer = check_array(argument, type)
@@ -389,10 +393,10 @@ class CArray
                           release_gvl: true)
         result = returns_complex ? String.new("\0" * 16) : nil
         arrays = []
-        prepared = arguments.zip(@parameters).map { |argument, type|
+        prepared = arguments.zip(@parameters).each_with_index.map { |(argument, type), position|
           next pack_complex(argument, type) if type.complex?
           unless type.indexable? && argument.is_a?(CArray)
-            check_plain_argument(argument, type)
+            check_plain_argument(argument, type, position)
             next argument
           end
           buffer = check_array(argument, type)
@@ -732,8 +736,20 @@ class CArray
       # parameter, as Ruby checks one handed to its own C functions: 300 for a
       # `uint8_t` arrived as 44 and -1 as 255.  A Float there is left to the
       # layer, which truncates it as Ruby does.
-      def check_plain_argument (argument, type)
+      #
+      # `nil` is the null pointer, and a body may ask whether one came.  A
+      # body that indexes a pointer and never asks reads through whatever it
+      # is handed, so nil for that parameter is refused here.  A body that
+      # asks in one place and indexes unasked in another is not caught: what
+      # is checked is whether the body asks at all.
+      def check_plain_argument (argument, type, position)
         if type.indexable?
+          if argument.nil? && @required_pointers.include?(position)
+            raise TypeError,
+                  "`#{type.text}` is given nil, and the body indexes it " \
+                  "without asking whether one came; pass a CArray, or have " \
+                  "the body ask, as in `if p` or `p.nil?`"
+          end
           return if argument.nil? || Native.address?(argument)
           raise TypeError,
                 "`#{type.text}` takes a CArray, or nil for a null pointer, " \
@@ -1593,7 +1609,10 @@ class CArray
                   helpers: pasted.helper_needs,
                   dependencies: called.values,
                   takes_error: generator.uses_error_flag?,
-                  raise_messages: generator.raise_messages)
+                  raise_messages: generator.raise_messages,
+                  required_pointers:
+                    (analyzer.indexed_pointers - analyzer.asked_pointers)
+                      .filter_map { |pointer| names.index(pointer) })
       end
 
       # The entry point a call from Ruby takes where the signature carries a
