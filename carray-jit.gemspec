@@ -35,7 +35,7 @@ Gem::Specification.new do |spec|
   # The floor is the first CArray whose surface this release uses.  There is
   # no ceiling: a kernel is compiled against the CArray it runs with, and the
   # cache keeps the kernels of each CArray version apart.
-  spec.add_dependency "carray", ">= 3.0.9"
+  spec.add_dependency "carray", ">= 3.1.0", "< 3.2"
   # fiddle ships as a bundled gem; depend on it explicitly so Ruby 3.5+ resolves it.
   # 1.1.1, which Ruby 3.2 ships, is the first with TYPE_UCHAR and the other
   # unsigned types.

@@ -45,8 +45,8 @@ version you have and a newer one.
   their kin) raise `Unsupported`, naming the width name to write instead.
   Note that `CArray.float` is a float32 and `CArray.complex` a cmplx64.
 
-- Change: needs CArray 3.0.9 or later, with no upper bound, so it
-  installs alongside CArray 3.1.0, which 0.1.7 refused.
+- Change: needs CArray 3.1.0 or later in the 3.1 series, where 0.1.7
+  needed the 3.0 series.
 
 - Change: a Complex scalar beside a float32 array gives a cmplx64, as
   CArray from 3.0.9 does; it was a cmplx128.
