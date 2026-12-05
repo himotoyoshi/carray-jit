@@ -198,8 +198,9 @@ is what the cell gets.
 
 `type:` and `into:` together are refused.
 
-An array narrower than the window along some axis is refused under every
-`border:`, the three that compute the border cells included.
+An array narrower than the window along some axis is computed whole under
+`:zero`, `:clamp` and `:wrap`, and refused under `:mask` and `:skip`, where no
+cell would be computed.
 
 ## Contraction over a repeated index
 

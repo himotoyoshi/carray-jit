@@ -359,6 +359,51 @@ class TestStencil < Minitest::Test
     assert_match(/no cell where the window is inside the array/, error.message)
   end
 
+  # The same under `:skip`: neither rule would compute a cell.
+  def test_a_window_wider_than_the_array_under_skip
+    error = assert_raises(CArray::JIT::Unsupported) do
+      CArray.jit_stencil(CArray.float64(2, 2), border: :skip) { |a| a[-2, 0] + a[2, 0] }
+    end
+    assert_match(/`border: :skip` computes only those/, error.message)
+  end
+
+  # Under a rule that computes the frame, an array with no interior is all
+  # frame, and every cell is computed by the rule -- however far outside the
+  # array a read falls.  The reference is the same rule written in Ruby.
+  def test_an_array_narrower_than_the_window_is_computed_by_the_rule
+    offsets = [[-3, 2], [3, -2], [0, 3], [-1, 0], [0, 0]]
+    [[1, 1], [2, 2], [1, 5], [5, 1], [2, 7]].each do |rows, columns|
+      image = CArray.float64(rows, columns).seq!(1.0)
+      %i[zero clamp wrap].each do |border|
+        expected = CArray.float64(rows, columns)
+        rows.times do |i|
+          columns.times do |j|
+            expected[i, j] = offsets.sum { |di, dj|
+              y = i + di
+              x = j + dj
+              case border
+              when :zero
+                (0...rows).cover?(y) && (0...columns).cover?(x) ? image[y, x] : 0.0
+              when :clamp then image[y.clamp(0, rows - 1), x.clamp(0, columns - 1)]
+              when :wrap  then image[y % rows, x % columns]
+              end
+            }
+          end
+        end
+        result = CArray.jit_stencil(image, border: border) { |a|
+          a[-3, 2] + a[3, -2] + a[0, 3] + a[-1, 0] + a[0, 0]
+        }
+        assert_equal(expected.to_a, result.to_a, "#{rows}x#{columns} under #{border}")
+        refute(result.has_mask?, "#{rows}x#{columns} under #{border} carries no mask")
+      end
+    end
+  end
+
+  def test_an_array_with_no_cells_under_a_computed_border
+    result = CArray.jit_stencil(CArray.float64(0, 3), border: :clamp) { |a| a[-1, 0] + a[1, 0] }
+    assert_equal([0, 3], result.shape)
+  end
+
   def test_a_border_that_is_not_one
     source = CArray.float64(4, 4).seq!(1.0)
     error = assert_raises(CArray::JIT::Unsupported) do

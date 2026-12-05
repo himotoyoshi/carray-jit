@@ -1061,11 +1061,18 @@ class CArray
           low, high = reach[axis]
           [-low, extent - high, 1]
         }
-        if bounds.any? { |from, to, _| from >= to }
+        # An array narrower than the window along some axis has no interior.
+        # Under a rule that computes the frame every cell is then a frame
+        # cell, and the frame's body answers for a read however far outside
+        # it falls.  Under `:mask` and `:skip` no cell would be computed at
+        # all, which is refused.
+        no_interior = bounds.any? { |from, to, _| from >= to }
+        if no_interior && !COMPUTED_BORDERS.include?(border)
           raise Unsupported,
                 "the window reaches #{reach.inspect} and the arrays are " \
                 "#{shape.inspect}, so there is no cell where the window is " \
-                "inside the array; a stencil needs one under every `border:`"
+                "inside the array, and `border: #{border.inspect}` computes " \
+                "only those; `:zero`, `:clamp` and `:wrap` compute every cell"
         end
         # Writing into an array a window reads is not a pass over the array:
         # a cell written here is a neighbour a later cell reads, so what comes
@@ -1094,9 +1101,12 @@ class CArray
         result.mask = 0 if (kernel.masked || border == :mask) && !result.has_mask?
         mark_frame(result, bounds, shape) if border == :mask
         operands = given.merge(MAP_RESULT => result)
-        kernel.call(operands, scalars, bounds, c_functions)
+        kernel.call(operands, scalars, bounds, c_functions) unless no_interior
         if COMPUTED_BORDERS.include?(border)
-          frame_boxes(bounds, shape).each do |box|
+          boxes = if no_interior then [shape.map { |extent| [0, extent, 1] }]
+                  else frame_boxes(bounds, shape)
+                  end
+          boxes.each do |box|
             kernel.call(operands, scalars, box, c_functions, border: true)
           end
         end

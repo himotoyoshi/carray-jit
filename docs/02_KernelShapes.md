@@ -205,7 +205,7 @@ The default is `:mask` because CArray can say "not computed", and that is what t
 
 The other three are answers about the read rather than about the cell, so the border cells are computed after all — `:wrap` is what makes a Game of Life board a torus, and `:clamp` what an image filter usually wants at the edge.
 
-Under every rule the array has to hold at least one cell whose whole window is inside it: an array narrower than the window along some axis is refused, also under `:zero`, `:clamp` and `:wrap`. A 3x3 window needs an array of 3x3 cells or more.
+An array narrower than the window along some axis has no cell whose whole window is inside it. Under `:zero`, `:clamp` and `:wrap` every cell of such an array is computed by the rule: a 3x3 window over a 2x2 array under `:wrap` reads each neighbour from the other side, however many times that goes round. Under `:mask` and `:skip` no cell would be computed, and the array is refused.
 
 ### What it costs
 
