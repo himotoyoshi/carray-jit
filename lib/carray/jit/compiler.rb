@@ -71,7 +71,14 @@ class CArray
       # as the documentation promises.  Without it the compiler is free to
       # assume a sum cannot overflow, so one kernel contradicts itself:
       # `y = -a; y > 0 ? y : 0` stored a negative value for a = INT64_MIN.
-      FLAGS = ["-O3", "-fPIC", "-shared", "-ffp-contract=off", "-fwrapv", *SYMBOLIC].freeze
+      #
+      # -fno-math-errno says that no one reads `errno` after a math function,
+      # which is true of every kernel: a kernel reports a failure through its
+      # error slot.  gcc keeps a branch for `errno` in a loop that calls `sqrt`
+      # without it, and a loop with a branch is not vectorised; clang on macOS
+      # assumes this already.  The values computed are the same either way.
+      FLAGS = ["-O3", "-fPIC", "-shared", "-ffp-contract=off", "-fwrapv",
+               "-fno-math-errno", *SYMBOLIC].freeze
 
       # A compiled body calls a function borrowed with `jit_extern` by name,
       # and the library it came from is one the process opened -- which is
