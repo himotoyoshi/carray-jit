@@ -4,6 +4,7 @@ require "rbconfig"
 require "securerandom"
 require "tmpdir"
 require "carray/jit/native"
+require "carray/jit/vector_math"
 require "monitor"
 
 class CArray
@@ -628,7 +629,7 @@ class CArray
                   "the one Ruby was built with."
           end
           command = [compiler_command, *flags, source_path, "-o", object_path,
-                     "-lm", *LINK]
+                     "-lm", *VectorMath.link_flags, *LINK]
           output = IO.popen(command, err: [:child, :out]) { |io| io.read }
           unless $?.success?
             raise CompilationError, "#{command.join(' ')}\n#{output}"

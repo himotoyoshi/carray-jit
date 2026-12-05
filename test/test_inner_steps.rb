@@ -198,6 +198,7 @@ class TestInnerSteps < Minitest::Test
   # The accumulator is split into partial sums only for a loop that counts by
   # one; a stride keeps the serial chain, and so keeps Ruby's order.
   def test_a_stride_keeps_the_serial_accumulator
+    take_the_default_fastmath
     source = CArray.float64(1, 64) { |i, k| k * 1.0 }
     out = CArray.float64(1)
 

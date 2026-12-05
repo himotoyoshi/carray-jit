@@ -51,13 +51,23 @@ class CArray
   # subset is.  An expression over whole arrays that needs no compiler is
   # CArray.fuse's.
   #
-  # `reassociate:` says whether a reduction's accumulator may be split into
-  # partial sums.  It defaults to CArray::JIT.reassociate, which is true:
-  # the answer is then not the one a serial Ruby loop reaches, and is usually
-  # the more accurate of the two, because splitting the accumulation is what
-  # limits the cancellation.  Pass false for the serial order -- for a
-  # compensated summation, whose algorithm *is* the order, or to check a
-  # kernel against the loop it replaces.
+  # `fastmath:` says whether the kernel may compute an answer that differs
+  # in its last bits from the one a serial Ruby loop reaches.  It defaults to
+  # CArray::JIT.fastmath, which is true, and it allows two things:
+  #
+  # - A reduction's accumulator is split into partial sums.  That is usually
+  #   the more accurate answer as well as the faster one, because splitting
+  #   the accumulation is what limits the cancellation.
+  # - A math function (`Math.exp`, `Math.sin`, `**`, ...) is computed by its
+  #   vector form where the C library has one, which is glibc on x86_64.
+  #   That answer is within a few units in the last place of the scalar
+  #   function's, and one input can give two last bits depending on where in
+  #   the array it sits.
+  #
+  # It allows nothing else: NaN and infinity are computed as they were, and
+  # a multiply and an add are not fused.  Pass false for the answer of the
+  # Ruby loop -- for a compensated summation, whose algorithm *is* the order,
+  # or to check a kernel against the loop it replaces.
   #
   # Returns the compiled kernel, whose {CArray::JIT::CompiledKernel#c_source} is the
   # C that ran.
@@ -66,12 +76,13 @@ class CArray
   #
   # @param extents [Array<Range, Integer>] one per loop index, an Integer
   #   standing for `0...n`.
-  # @param reassociate [Boolean, nil] whether a reduction's accumulator may be
-  #   split into partial sums; `nil` defers to {CArray::JIT.reassociate}.
+  # @param fastmath [Boolean, nil] whether a reduction may be split into
+  #   partial sums and a math function computed by its vector form; `nil`
+  #   defers to {CArray::JIT.fastmath}.
   # @return [CArray::JIT::CompiledKernel]
   # @raise [CArray::JIT::Unsupported] when the block falls outside the
   #   recognized subset, or the extents do not match its parameters.
-  def self.jit_for (*extents, reassociate: nil, &block)
+  def self.jit_for (*extents, fastmath: nil, &block)
     unless block
       raise JIT::Unsupported, "jit_for needs a block"
     end
@@ -81,7 +92,7 @@ class CArray
             "indices as its parameters; a block that names none is " \
             "element-wise and belongs to jit_each"
     end
-    JIT.run(extents, block, reassociate)
+    JIT.run(extents, block, fastmath)
   end
 
   # Returns the kernel compiled from `block` and run at every cell.
@@ -271,7 +282,7 @@ class CArray
   #
   # The sum is split into partial ones, as `jit_for`'s reduction is: a
   # contraction says which indices are summed and nothing about the order, so
-  # there is no order here to override.  `CArray::JIT.reassociate = false`
+  # there is no order here to override.  `CArray::JIT.fastmath = false`
   # asks for the serial one, which is what a Ruby loop would take.
   #
   # The block is read and compiled, never called, so it is not yielded to.
@@ -381,12 +392,12 @@ class CArray
   #
   # The block is read and compiled, never called, so it is not yielded to.
   #
-  # @param reassociate [Boolean, nil] as {CArray.jit_for}; `nil` defers to
-  #   {CArray::JIT.reassociate}.
+  # @param fastmath [Boolean, nil] as {CArray.jit_for}; `nil` defers to
+  #   {CArray::JIT.fastmath}.
   # @return [CArray] `self`
   # @raise [CArray::JIT::Unsupported] when the block falls outside the
   #   recognized subset, or names a number of indices other than `ndim`.
-  def jit_init (reassociate: nil, &block)
+  def jit_init (fastmath: nil, &block)
     unless block
       raise JIT::Unsupported, "jit_init needs a block"
     end
@@ -413,39 +424,42 @@ class CArray
             "#{block.arity == 1 ? 'index' : 'indices'}; jit_init fills every " \
             "cell, so there is one index per axis"
     end
-    JIT.run(shape, block, reassociate, into: self)
+    JIT.run(shape, block, fastmath, into: self)
   end
 
   # @!endgroup
 
   # The compiler behind `CArray.jit_*`: it reads a block, generates C for it,
-  # builds it and calls it.  What is public here is the reassociation default
+  # builds it and calls it.  What is public here is the `fastmath` default
   # and the kernel cache; the rest is the machinery.
   module JIT
 
     class << self
 
-      # Whether a reduction's accumulator may be split into partial sums when
-      # the call site does not say.  True: a kernel is here to be fast, and
-      # splitting the accumulation is usually the more accurate answer as well
-      # as the faster one.
+      # Whether a kernel may compute an answer that differs in its last bits
+      # from a serial Ruby loop's, when the call site does not say.  True: a
+      # kernel is here to be fast.
       #
-      # What it does not give is the order a serial Ruby loop takes, so it is
-      # false that says "compute this exactly as the loop would" -- for a
+      # It is two things.  A reduction's accumulator is split into partial
+      # sums, in `jit_for`, `jit_init` and a contraction.  And in every
+      # kernel, a math function is computed by its vector form where the C
+      # library has one (see VectorMath).  `jit_for` and `jit_init` take
+      # `fastmath:` per call; the other kernels follow this.
+      #
+      # False says "compute this exactly as the loop would" -- for a
       # compensated summation, or to check one against the other.
-      # CARRAY_JIT_REASSOCIATE=0 sets it false for a whole process, which is
-      # how this gem's own tests compare against Ruby.
-      # @!attribute [w] reassociate
-      #   Sets whether a reduction's accumulator may be split into partial
-      #   sums when the call site does not say.
+      # CARRAY_JIT_FASTMATH=0 sets it false for a whole process.
+      # @!attribute [w] fastmath
+      #   Sets whether a kernel may split a reduction and use the vector forms
+      #   of the math functions when the call site does not say.
       #   @return [Boolean]
-      attr_writer :reassociate
+      attr_writer :fastmath
 
-      # @return [Boolean] whether a reduction's accumulator may be split when
-      #   the call site does not say.
-      def reassociate
-        return @reassociate unless @reassociate.nil?
-        @reassociate = ENV["CARRAY_JIT_REASSOCIATE"] != "0"
+      # @return [Boolean] whether a kernel may split a reduction and use the
+      #   vector forms of the math functions when the call site does not say.
+      def fastmath
+        return @fastmath unless @fastmath.nil?
+        @fastmath = ENV["CARRAY_JIT_FASTMATH"] != "0"
       end
 
       # @private
@@ -725,7 +739,7 @@ class CArray
                          # in is not something the caller wrote, so splitting
                          # the sum into partial ones does not change what the
                          # contraction means.  Same licence `jit_for` takes.
-                         reassociate: JIT.reassociate,
+                         fastmath: JIT.fastmath,
                          free_indices: free_indices,
                          cell_names: cell_names(arrays))
 
@@ -1396,8 +1410,12 @@ class CArray
       end
 
       # @private
+      # Two stores, one for each answer of `fastmath`: a plan holds the
+      # kernel that was compiled under one of them, and the process default
+      # can be changed between two calls of the same block.
       def run_plans
-        @run_plans ||= {}
+        @run_plans ||= { true => {}, false => {} }
+        @run_plans[JIT.fastmath ? true : false]
       end
 
       # The block's plan for this key, if it has one.  The list a plan sits
@@ -1636,7 +1654,7 @@ class CArray
       # statement is what the cell of `into` gets, as jit_map's is what the
       # cell of its own result gets.  Without it the block writes the arrays
       # it names, which is jit_for.
-      def run (extents, block, reassociate = nil, into: nil)
+      def run (extents, block, fastmath = nil, into: nil)
         node, source, origin = read_block(block)
         names = capture_names(source, node)
         arrays, scalars, c_functions, randoms =
@@ -1662,19 +1680,19 @@ class CArray
         end
         pairs = bounds(extents, extents.size)
         steps = pairs.map { |triple, _| triple[2] }
-        reassociate = JIT.reassociate if reassociate.nil?
+        fastmath = JIT.fastmath if fastmath.nil?
 
         # Which kernel runs, and whether any operand would be transferred,
         # answer the same for two calls whose operands agree on name, type,
         # mask and tier -- so they are worked out once per such agreement,
         # as an element-wise pass does (#run_over_whole_arrays).
         key = indexed_run_key(arrays, scalars, c_functions, randoms, steps,
-                              into, reassociate)
+                              into, fastmath)
         plan = key && found_run_plan(source, key)
         unless plan
           plan = plan_indexed_run(source, node, origin, arrays, scalars,
                                   c_functions, randoms, steps, into,
-                                  reassociate)
+                                  fastmath)
           keep_run_plan(source, key, plan) if key
         end
 
@@ -1724,8 +1742,8 @@ class CArray
       # nil where a scalar is not one a kernel takes, so that the call is
       # refused where and as it always was rather than here.
       def indexed_run_key (arrays, scalars, c_functions, randoms, steps, into,
-                           reassociate)
-        key = [:indexed, into ? true : false, reassociate, steps, arrays.size]
+                           fastmath)
+        key = [:indexed, into ? true : false, fastmath, steps, arrays.size]
         arrays.each do |name, array|
           key << name << array.data_type << array.is_a?(CScalar) <<
                  array.has_mask? << Access.tier(array)
@@ -1744,7 +1762,7 @@ class CArray
 
       # @private
       def plan_indexed_run (source, node, origin, arrays, scalars, c_functions,
-                            randoms, steps, into, reassociate)
+                            randoms, steps, into, fastmath)
         kernel = compile(source,
                          node: node,
                          origin: origin,
@@ -1758,7 +1776,7 @@ class CArray
                          cell_names: cell_names(arrays),
                          map: into ? true : false,
                          result: into ? INIT_TARGET : nil,
-                         reassociate: reassociate)
+                         fastmath: fastmath)
         transferred = arrays.each_value.any? { |array|
           Access.tier(array) == Access::TIER_XFER
         }
@@ -1772,11 +1790,22 @@ class CArray
       def compile (source, node: nil, origin: nil, array_names:, storage_types:,
                    scalar_values:, c_functions: {}, masked: false, rank: nil,
                    steps: nil, contract: false, result: nil, map: false,
-                   reassociate: false, cell_names: [], windows: [], border: nil,
+                   fastmath: nil, cell_names: [], windows: [], border: nil,
                    free_indices: nil, randoms: {})
         # A kernel that mentions UNDEF is a masked one whatever its arrays
         # carry, and deciding that here means no caller has to remember it.
         masked ||= mentions_undef(source, node)
+        # `fastmath` is two things here.  A reduction is split into partial
+        # sums only where the caller said true: `jit_for`, `jit_init` and a
+        # contraction pass their answer, and the other kernels say nothing
+        # and keep the serial accumulator.  The math.h functions in their
+        # vector forms are for every kernel, so a caller that says nothing
+        # follows the process.  The second is only true where there are such
+        # forms, so that the key and the C are the same with and without it
+        # everywhere else.
+        reassociate = fastmath ? true : false
+        vector_math = fastmath.nil? ? JIT.fastmath : fastmath
+        vector_math &&= VectorMath.available?
         key = [source, storage_types,
                scalar_values.transform_values { |value|
                  TypeAssignment.scalar_type(value)
@@ -1810,14 +1839,16 @@ class CArray
                # The licence is part of the kernel, not of the call: it
                # decides what C is emitted, so the two spellings are two
                # kernels and the cache keeps them apart.
-               reassociate]
+               reassociate,
+               # And so is its other half.
+               vector_math]
         found = registry[key]
         return found if found
         registry[key] = build(source, node, array_names, storage_types,
                               scalar_values, c_functions, masked, rank, steps,
                               contract, result, origin, map, reassociate,
                               cell_names, windows, border, free_indices,
-                              randoms)
+                              randoms, vector_math)
       end
 
       # A kernel that mentions UNDEF is a masked kernel whatever its arrays
@@ -1941,7 +1972,7 @@ class CArray
         @local_array_name_cache = {}
         # A plan holds the kernel it runs, so one left behind would hand the
         # next call a kernel the registry no longer has.
-        @run_plans = {}
+        @run_plans = nil
       end
 
       # @return [String] the directory this environment's kernels are kept in,
@@ -2009,7 +2040,7 @@ class CArray
                  masked, rank = nil, steps = nil, contract = false, result = nil,
                  origin = nil, map = false, reassociate = false,
                  cell_names = [], windows = [], border = nil, free_indices = nil,
-                 randoms = {})
+                 randoms = {}, vector_math = false)
         analyzer = Analyzer.new(source, node: node, array_names: array_names,
                                 c_functions: c_functions,
                                 rank: rank, steps: steps, contract: contract,
@@ -2023,6 +2054,7 @@ class CArray
                                    c_functions: c_functions,
                                    randoms: randoms,
                                    masked: masked, reassociate: reassociate,
+                                   vector_math: vector_math,
                                    steps: steps, border: border,
                                    origin: origin, block_source: source)
         CompiledKernel.new(source: source, generator: generator,

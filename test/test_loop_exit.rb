@@ -256,7 +256,7 @@ class TestLoopExit < Minitest::Test
                                  storage_types: { :a => "float64",
                                                   :index => "int64",
                                                   :out => "float64" },
-                                 scalar_values: {}, reassociate: true)
+                                 scalar_values: {}, fastmath: true)
     source = kernel.c_source
     assert_includes(source, "acc__p0")
     assert_match(/for \(; k__trips - k__base >= 8; k__base \+= 8\) \{\n\s*if \( \*error \) break;\n/,

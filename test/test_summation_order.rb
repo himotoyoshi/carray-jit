@@ -2,7 +2,7 @@ require_relative "test_helper"
 
 # Floating-point addition is not associative, so what order a reduction takes
 # its terms in is part of what it computes.  A kernel takes partial sums by
-# default, as CArray's own reduce kernels do; `reassociate: false` asks for
+# default, as CArray's own reduce kernels do; `fastmath: false` asks for
 # the order a serial Ruby loop would have taken, to the last bit.
 class TestSummationOrder < Minitest::Test
 
@@ -29,13 +29,14 @@ class TestSummationOrder < Minitest::Test
     serial = 0.0
     length.times { |j| serial += values[0, j] }
 
-    assert_bits_equal(serial, summed(length, values, reassociate: false))
+    assert_bits_equal(serial, summed(length, values, fastmath: false))
   end
 
   # The licensed kernel is the default, and it is the one that differs from
   # the Ruby loop.  Its answer is the better of the two here: the row cancels,
   # and splitting the accumulation is what limits that.
   def test_the_licence_is_taken_by_default
+    take_the_default_fastmath
     length = 4096
     values = cancelling_row(length)
 
@@ -56,8 +57,8 @@ class TestSummationOrder < Minitest::Test
     length = 4096
     values = cancelling_row(length)
 
-    refute_equal([summed(length, values, reassociate: false)].pack("d"),
-                 [summed(length, values, reassociate: true)].pack("d"))
+    refute_equal([summed(length, values, fastmath: false)].pack("d"),
+                 [summed(length, values, fastmath: true)].pack("d"))
   end
 
   # Not a defect on either side: the partial sums are usually the more

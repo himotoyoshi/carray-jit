@@ -265,7 +265,7 @@ CArray.jit_for(rows) { |i|
 }
 ```
 
-The accumulator is split into partial sums, which is faster than the serial chain and usually the more accurate answer, and is not the order the same loop would take in Ruby. `reassociate: false` asks for that order; see "The order a reduction takes its terms in" below.
+The accumulator is split into partial sums, which is faster than the serial chain and usually the more accurate answer, and is not the order the same loop would take in Ruby. `fastmath: false` asks for that order; see "The order a reduction takes its terms in" below.
 
 What makes it expressible is `(from...to).each { |j| ... }` -- or `n.times { |j| ... }`, which is the same loop from zero. The accumulator is then an ordinary block-local, which is why sum, maximum, product, count and a dot product all fall out without a primitive each -- and why a matrix multiply does too:
 
@@ -315,13 +315,13 @@ A constant subscript pins an axis: `a[i, 0]` and `a[i, j]` on the same array is 
 ```
 row sums over 2000 x 500
   jit_for                       0.3 ms   0.25 ns/cell
-  jit_for, reassociate: false   0.9 ms   0.92 ns/cell   3.61x
+  jit_for, fastmath: false   0.9 ms   0.92 ns/cell   3.61x
   Ruby loop                     50.7 ms  50.75 ns/cell    200x
   sum(axis: 1)                   0.1 ms   0.10 ns/cell   0.40x
 
 matrix multiply 300 x 300 x 300
   jit_for                       6.5 ms   0.24 ns per multiply-add   8.37 GFLOP/s
-  jit_for, reassociate: false  15.3 ms   0.57 ns per multiply-add   3.53 GFLOP/s
+  jit_for, fastmath: false  15.3 ms   0.57 ns per multiply-add   3.53 GFLOP/s
 ```
 
 #### The order a reduction takes its terms in
@@ -332,24 +332,36 @@ A kernel splits the accumulator by default, into eight chains combined pairwise 
 
 ```
 Ruby's serial sum              204800000000.0     4247d78400000000
-jit_for, reassociate: false   204800000000.0     4247d78400000000
+jit_for, fastmath: false   204800000000.0     4247d78400000000
 jit_for                       204800000000.0042  4247d7840000008a
 sum(axis: 1)                   204800000000.0074  4247d784000000f2
 ```
 
-That is not a trade of accuracy for speed. Splitting the accumulation is what limits the cancellation, so the partial sums are usually the *more* accurate answer -- on this row, which cancels, the licensed kernel is nearer the true sum than the serial one is. What it is not is the order Ruby's loop would have taken, and that is what `reassociate: false` asks for:
+That is not a trade of accuracy for speed. Splitting the accumulation is what limits the cancellation, so the partial sums are usually the *more* accurate answer -- on this row, which cancels, the licensed kernel is nearer the true sum than the serial one is. What it is not is the order Ruby's loop would have taken, and that is what `fastmath: false` asks for:
 
 ```ruby
-CArray.jit_for(rows, reassociate: false) { |i|
+CArray.jit_for(rows, fastmath: false) { |i|
   accumulator = 0.0
   (0...columns).each { |j| accumulator = accumulator + source[i, j] }
   total[i] = accumulator
 }
 ```
 
-Two reasons to ask for it. A **compensated summation** -- Kahan's, or any error-free transformation -- *is* its order: reassociating it does not make it less accurate, it deletes the algorithm. And **checking a kernel against the loop it replaces** needs the two to be comparable to the last bit, which is how this gem's own tests are written; `CARRAY_JIT_REASSOCIATE=0` sets it for a whole process.
+Two reasons to ask for it. A **compensated summation** -- Kahan's, or any error-free transformation -- *is* its order: reassociating it does not make it less accurate, it deletes the algorithm. And **checking a kernel against the loop it replaces** needs the two to be comparable to the last bit, which is how this gem's own tests are written; `CARRAY_JIT_FASTMATH=0` sets it for a whole process.
 
-What is licensed is the order the *iterations* are grouped in, and nothing else. Each term is computed exactly as it was written, in the operand order it was written in, and everything outside a reduction is untouched: a recurrence is serial by definition, and a stencil's cells are independent, so neither has an order to give up.
+What is licensed in a reduction is the order the *iterations* are grouped in, and nothing else. Each term is computed in the operand order it was written in, and everything outside a reduction keeps its order: a recurrence is serial by definition, and a stencil's cells are independent, so neither has an order to give up.
+
+#### The math functions under `fastmath`
+
+`fastmath` allows one more thing, in every kernel and not only in a reduction. A math function -- `Math.exp`, `Math.log`, `Math.sin`, `**` with real operands, and the others the C library covers -- is computed by its vector form where the library has one. That is glibc on x86_64 Linux. On other platforms, macOS among them, there is no such form and the kernel calls the scalar function, with `fastmath` or without it.
+
+A loop that calls a math function is then vectorised like any other loop.
+
+The answer is not the scalar function's answer. A vector form is correct to within a few units in the last place; the largest difference measured was 4, on `cos`. The cells at the end of a loop that do not fill a vector are computed by the scalar function, so the same input can give two different last bits depending on where in the array it sits. NaN, infinity, the sign and zero come out as the scalar function gives them.
+
+`fastmath: false` on `jit_for` and `jit_init`, and `CArray::JIT.fastmath = false` or `CARRAY_JIT_FASTMATH=0` for every kernel, ask for the scalar functions. `jit_each`, `jit_map`, `jit_stencil` and `jit_contract` take no `fastmath:` of their own and follow the process setting. A function made with `jit_function` is compiled with the scalar functions.
+
+`fastmath` is these two things and no others. It does not assume that NaN and infinity are absent, and it does not fuse a multiply and an add into one rounding.
 
 The licence is part of the kernel rather than of the call -- it decides what C is emitted -- so the two spellings compile to two kernels and the cache keeps them apart. `#c_source` shows which one ran; the chains are named `<accumulator>__p0` and up.
 
@@ -536,4 +548,4 @@ There is no BLAS for an arbitrary contraction, which is rather the point: this c
 
 Its sum is split into partial ones, as `jit_for`'s reduction is and as CArray's own reduce kernels are. A contraction is a sum with no loop written anywhere for its order to agree with -- the notation says which indices are summed and nothing about in what order -- so there is nothing being overridden, which is a weaker claim than the one `jit_for` makes over a loop somebody wrote. It is also the whole of the difference between a contraction and that loop: a 400 x 400 x 400 product took 47 ms serial against `jit_for`'s 16, and takes 16 split (`benchmark/contraction.rb`).
 
-`CArray::JIT.reassociate = false`, and `CARRAY_JIT_REASSOCIATE=0` for a whole process, ask for the serial order here as they do everywhere -- which is the order a Ruby loop takes, and what to use to compare one against the other. Unlike `jit_for`, `jit_contract` has no per-call licence: a contraction names no loop, so there is no loop at the call site to license.
+`CArray::JIT.fastmath = false`, and `CARRAY_JIT_FASTMATH=0` for a whole process, ask for the serial order here as they do everywhere -- which is the order a Ruby loop takes, and what to use to compare one against the other. Unlike `jit_for`, `jit_contract` has no per-call licence: a contraction names no loop, so there is no loop at the call site to license.

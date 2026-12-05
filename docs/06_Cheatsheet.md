@@ -91,9 +91,12 @@ how a recurrence advances: `a, b = b, a + b`, `a[i], a[j] = a[j], a[i]`. One
 value per name, written out -- the readings that take a single value apart
 (`a, b = f(x)`, `a, *rest =`, `a, (b, c) =`) are each refused by name.
 
-`reassociate:` says whether a reduction's accumulator may be split into partial
-sums. Default is `CArray::JIT.reassociate` (`true`). Pass `false` for the
-serial order -- a compensated summation, or checking against the loop.
+`fastmath:` says whether the kernel may differ in its last bits from the Ruby
+loop. Default is `CArray::JIT.fastmath` (`true`). It allows two things: a
+reduction's accumulator is split into partial sums, and a math function is
+computed by its vector form where the C library has one (glibc on x86_64).
+Pass `false` for the answer of the loop -- a compensated summation, or
+checking against the loop.
 
 A `CArray` the block makes is a C array of the block's own -- in any block
 but a contraction's, of any number of axes, cleared at the line each pass
@@ -221,7 +224,7 @@ Naming one axis names them all: the argument list is the result's axes and
 their order, so a parameter left at a single position is refused there as it is
 under the convention. No extent is given: each index's extent comes from the
 axes it addresses. The sum is split into partial sums, as `jit_for`'s reduction
-is -- `CArray::JIT.reassociate = false` is the serial order, and a contraction
+is -- `CArray::JIT.fastmath = false` is the serial order, and a contraction
 has no per-call licence of its own.
 
 Assigning into an array of yours says where to put it and in what order its
@@ -373,8 +376,8 @@ that was not asked.
 ## Knobs
 
 ```ruby
-CArray::JIT.reassociate          #=> true, for jit_for reductions and every contraction
-CArray::JIT.reassociate = false  # serial accumulation everywhere
+CArray::JIT.fastmath          #=> true: split reductions, vector math functions
+CArray::JIT.fastmath = false  # the answer of the Ruby loop, in every kernel
 
 CArray::JIT.cache_directory      #=> ~/.cache/carray-jit/<version>
 CArray::JIT.cache_root = "tmp/jit"   # this application keeps its own

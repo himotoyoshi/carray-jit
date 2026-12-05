@@ -318,7 +318,7 @@ class CArray
 
       def initialize (analyzer, storage_types, scalar_types, c_functions: {},
                       randoms: {},
-                      masked: false, reassociate: false,
+                      masked: false, reassociate: false, vector_math: false,
                       steps: nil, origin: nil, block_source: nil, border: nil,
                       scalar_parameters: [])
         @masked = masked
@@ -331,6 +331,10 @@ class CArray
         # statements as the interior with the rule woven into the reads.
         @bordering = false
         @reassociate = reassociate
+        # Whether the math.h functions are declared with their vector forms,
+        # which lets a loop that calls one be vectorised -- see VectorMath.
+        # The other half of `fastmath`, beside the split accumulator above.
+        @vector_math = vector_math
         @steps = steps || Array.new(analyzer.rank, 1)
         @analyzer = analyzer
         @storage_types = storage_types
@@ -727,6 +731,7 @@ class CArray
           :floor_modulo_float => @uses_floor_modulo_float,
           :real_arg => @uses_real_arg,
           :real_power_complex => @uses_real_power_complex,
+          :math_call => @uses_math_call,
           :clamp => @clamp_types.dup,
           :store => @store_types.dup,
           :gamma => @gamma_types.dup,
@@ -840,6 +845,7 @@ class CArray
           @uses_floor_modulo_float ||= needs[:floor_modulo_float]
           @uses_real_arg ||= needs[:real_arg]
           @uses_real_power_complex ||= needs[:real_power_complex]
+          @uses_math_call ||= needs[:math_call]
           @clamp_types |= needs[:clamp] || []
           @store_types |= needs[:store] || []
           @gamma_types |= needs[:gamma] || []
@@ -865,6 +871,10 @@ class CArray
         text = +"#include <stdint.h>\n#include <stddef.h>\n" \
                 "#include <math.h>\n#include <complex.h>\n" \
                 "#include <stdio.h>\n"
+        # The vector forms, for a file that calls a math.h function and was
+        # given `fastmath`.  A file that calls none is the same text with
+        # the licence and without it, and is compiled once.
+        text << VectorMath.declarations if @vector_math && @uses_math_call
         # `memset`, and only where a body clears an array of its own.  A
         # kernel that clears nothing generates what it always did.
         text << "#include <string.h>\n" if clears_a_local_array?
@@ -3850,6 +3860,7 @@ class CArray
           return ["carray_jit_integer_power(#{emit(node.base, :int64)}, " \
                   "#{emit(node.exponent, :int64)})", LEAF_PRECEDENCE]
         end
+        @uses_math_call = true
         if node.type == :float
           return ["powf(#{emit(node.base, :float)}, " \
                   "#{emit(node.exponent, :float)})", LEAF_PRECEDENCE]
@@ -4071,6 +4082,7 @@ class CArray
         end
         function = node.name.to_s
         return emit_gamma(node) if function == "gamma"
+        @uses_math_call = true
         function += "f" if node.type == :float
         arguments = node.arguments.map { |argument| emit(argument, node.type) }
         ["#{function}(#{arguments.join(', ')})", LEAF_PRECEDENCE]

@@ -68,7 +68,7 @@ puts "  matches  #{product.to_a == reference}"
 # The accumulator is split into partial sums, as sum(axis:) splits its own:
 # a serial chain waits out the latency of each addition, and the split answer
 # is usually the more accurate one as well as the faster.  It is not the order
-# the same loop takes in Ruby, and `reassociate: false` is what asks for that.
+# the same loop takes in Ruby, and `fastmath: false` is what asks for that.
 #
 # CArray's own reductions are faster than this still, their kernels being
 # written for the shape.  What this is for is the reductions that have no such

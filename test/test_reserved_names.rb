@@ -220,6 +220,7 @@ class TestReservedNames < Minitest::Test
   end
 
   def test_a_split_accumulator_named_after_a_kernel_parameter
+    take_the_default_fastmath
     b = CArray.float64(16).seq!(1.0)
     out = CArray.float64(2)
     kernel = CArray.jit_for(2) { |i|
@@ -388,6 +389,7 @@ class TestReservedNames < Minitest::Test
   end
 
   def test_the_same_with_a_split_accumulator
+    take_the_default_fastmath
     b = CArray.float64(16).seq!(1.0)
     out = CArray.float64(2)
     kernel = CArray.jit_for(2) { |i|

@@ -6,7 +6,7 @@
 #
 # Floating-point addition is not associative, so a serial accumulator is one
 # dependent chain and cannot be split.  A kernel splits it anyway by default,
-# into partial sums, as CArray's own reduce kernels do -- `reassociate: false`
+# into partial sums, as CArray's own reduce kernels do -- `fastmath: false`
 # is what asks for the serial order, and both are measured here.  The two
 # compute different numbers, and the partial sums are usually the more
 # accurate ones.
@@ -43,7 +43,7 @@ jit = timed(SAMPLES) {
 }
 
 serial = timed(SAMPLES) {
-  CArray.jit_for(rows, reassociate: false) { |i|
+  CArray.jit_for(rows, fastmath: false) { |i|
     accumulator = 0.0
     (0...columns).each { |j| accumulator = accumulator + source[i, j] }
     total[i] = accumulator
@@ -64,7 +64,7 @@ native = timed(SAMPLES) { source.sum(axis: 1) }
 cells = rows * columns
 puts "row sums over #{rows} x #{columns}"
 puts format("jit_for         %8.1f ms   %5.2f ns/cell", jit * 1e3, jit / cells * 1e9)
-puts format("  reassociate: false %6.1f ms   %5.2f ns/cell   %.2fx",
+puts format("  fastmath: false %6.1f ms   %5.2f ns/cell   %.2fx",
             serial * 1e3, serial / cells * 1e9, serial / jit)
 puts format("Ruby loop        %8.1f ms   %5.2f ns/cell   %.0fx",
             ruby * 1e3, ruby / cells * 1e9, ruby / jit)
@@ -90,7 +90,7 @@ multiply = timed(SAMPLES) {
   }
 }
 multiply_serial = timed(SAMPLES) {
-  CArray.jit_for(n, m, reassociate: false) { |i, j|
+  CArray.jit_for(n, m, fastmath: false) { |i, j|
     accumulator = 0.0
     (0...k).each { |t| accumulator = accumulator + left[i, t] * right[t, j] }
     result[i, j] = accumulator
@@ -101,7 +101,7 @@ puts "matrix multiply #{n} x #{k} x #{m}"
 puts format("jit_for         %8.1f ms   %5.2f ns per multiply-add   %.2f GFLOP/s",
             multiply * 1e3, multiply / operations * 1e9,
             2.0 * operations / multiply / 1e9)
-puts format("  reassociate: false %6.1f ms   %5.2f ns per multiply-add   %.2f GFLOP/s",
+puts format("  fastmath: false %6.1f ms   %5.2f ns per multiply-add   %.2f GFLOP/s",
             multiply_serial * 1e3, multiply_serial / operations * 1e9,
             2.0 * operations / multiply_serial / 1e9)
 puts "(a plain triple loop, not a blocked GEMM: the point is that it can be"

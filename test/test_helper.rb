@@ -39,6 +39,31 @@ end
 
 require "carray/jit"
 
+# The suite checks a kernel against the same computation written as a Ruby
+# loop, to the last bit.  `fastmath` is the licence to differ in the last
+# bits, so the suite runs without it, which is what the setting is for.
+#
+# A test about what the licence does asks for the process default at its
+# start, and every test is given the suite's setting back when it ends.
+CArray::JIT.fastmath = false
+
+module SuiteFastmath
+
+  # What the process would have had: true, unless CARRAY_JIT_FASTMATH=0.
+  def take_the_default_fastmath
+    CArray::JIT.fastmath = nil
+  end
+
+  def after_teardown
+    super
+  ensure
+    CArray::JIT.fastmath = false
+  end
+
+end
+
+Minitest::Test.include(SuiteFastmath)
+
 
 module KernelCompilation
 

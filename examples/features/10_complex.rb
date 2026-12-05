@@ -49,7 +49,7 @@ puts "  tanh matches the array operator #{transformed.to_a == signal.tanh.to_a}"
 
 # A reduction over complex cells: the accumulator starts from a complex zero.
 # The sum is split into partial ones, as every reduction here is, so the last
-# bits are not the serial loop's -- `reassociate: false` asks for that order
+# bits are not the serial loop's -- `fastmath: false` asks for that order
 # and gets it exactly.
 total = CArray.cmplx128(1)
 CArray.jit_for(1) { |i|
@@ -58,7 +58,7 @@ CArray.jit_for(1) { |i|
   total[i] = running
 }
 in_order = CArray.cmplx128(1)
-CArray.jit_for(1, reassociate: false) { |i|
+CArray.jit_for(1, fastmath: false) { |i|
   running = Complex(0.0, 0.0)
   (0...n).each { |j| running = running + signal[j] }
   in_order[i] = running
@@ -66,7 +66,7 @@ CArray.jit_for(1, reassociate: false) { |i|
 serial = (0...n).inject(Complex(0.0, 0.0)) { |sum, j| sum + signal[j] }
 puts "  sum               #{total[0].rectangular.map { |e| e.round(6) }.inspect}"
 puts "  split sum matches Ruby      #{total[0] == serial}   <- the partial sums"
-puts "  serial sum matches Ruby     #{in_order[0] == serial}   <- reassociate: false"
+puts "  serial sum matches Ruby     #{in_order[0] == serial}   <- fastmath: false"
 
 # Where Ruby and C part company.  A real operand carries an exact Integer zero
 # as its imaginary part, and Ruby's own arithmetic returns the other operand

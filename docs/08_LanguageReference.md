@@ -394,7 +394,8 @@ These are deliberate. Everything not listed here gives Ruby's answer, to the las
 - **A negative real raised to a fractional power** is NaN where the result is read as a real. Stored into a complex cell, or joined with a complex value, it is Ruby's Complex.
 - **A complex raised to a power** uses C's `cpow`, which can differ from Ruby in the last bit.
 - **A sine beside a cosine of the same argument** may be computed together by the C compiler, which can change the last bit.
-- **A reduction is reassociated** into partial sums unless `reassociate: false` is given, so its last bits can differ from adding in order.
+- **A reduction is split** into partial sums unless `fastmath: false` is given, so its last bits can differ from adding in order.
+- **A math function is computed by its vector form** on x86_64 Linux with glibc unless `fastmath` is false, so its last few bits can differ from `Math`'s.
 - **A real stored into an integer array** keeps its integer part, as CArray's store does, and one past the type's range raises `RangeError` where Ruby's `to_i` would grow. A NaN or an infinity raises `FloatDomainError`, as `to_i` does.
 
 **The language**

@@ -90,7 +90,7 @@ class TestCFunction < Minitest::Test
     j0 = @j0
     source = CArray.float64(3, 4).seq!(1.0)
     total = CArray.float64(3)
-    CArray.jit_for(3, reassociate: false) { |i|
+    CArray.jit_for(3, fastmath: false) { |i|
       accumulator = 0.0
       (0...4).each { |j| accumulator = accumulator + j0.call(source[i, j]) }
       total[i] = accumulator

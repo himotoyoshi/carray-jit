@@ -220,7 +220,7 @@ carray_jit_contiguous (char **pointers, int64_t *strides, int64_t *bounds, ...)
 | `CARRAY_JIT_CACHE_LIMIT` | Kernels retained on disk, per environment (default 2000) |
 | `CARRAY_JIT_CACHE_MAX_AGE_DAYS` | Days an unused environment's directory is kept (default 30) |
 | `CARRAY_JIT_CC` | C compiler (default `RbConfig::CONFIG["CC"]`) |
-| `CARRAY_JIT_REASSOCIATE` | `0` makes the serial accumulator the default for the process |
+| `CARRAY_JIT_FASTMATH` | `0` makes `fastmath` false for the process: serial accumulators and scalar math functions |
 | `CARRAY_MARCH_NATIVE` | `0` compiles without `-march=native` |
 
 Kernels, C functions and the expression evaluator are compiled with `-march=native` when CArray itself was built with it, which is CArray's default. The flag lets the compiler use the instruction sets of the machine it runs on. A CArray installed with `CARRAY_MARCH_NATIVE=0` or `--disable-march-native` was built without the flag, and carray-jit then compiles without it too. `CARRAY_MARCH_NATIVE` is the variable CArray reads when it is installed. carray-jit compiles when the program runs, and it reads the same variable when the gem is loaded: `CARRAY_MARCH_NATIVE=0` in the environment of a program leaves the flag out of everything carray-jit compiles, also where CArray was built with it.
@@ -257,7 +257,7 @@ rake test
 rake benchmark
 ```
 
-Every kernel in the suite is checked against the same computation written as an ordinary Ruby loop -- except the masked ones, which are checked against CArray's operators -- and the float comparisons are exact rather than within a tolerance -- a tolerance would hide the two bugs most worth catching, FMA contraction and computing in the wrong precision. A test whose kernel reduces says `reassociate: false`, which is what makes its answer comparable to a Ruby loop's at all.
+Every kernel in the suite is checked against the same computation written as an ordinary Ruby loop -- except the masked ones, which are checked against CArray's operators -- and the float comparisons are exact rather than within a tolerance -- a tolerance would hide the two bugs most worth catching, FMA contraction and computing in the wrong precision. The suite runs with `CArray::JIT.fastmath = false`, which is what makes a kernel's answer comparable to a Ruby loop's at all; the tests about what `fastmath` does turn it on for themselves.
 
 The tridiagonal solver in `test/test_thomas.rb` is the case the design had to be able to express: two sweeps in opposite directions, one of them writing two arrays that share a denominator. It is checked bit for bit against a plain Ruby solver, and by the residual of `A x - d`.
 

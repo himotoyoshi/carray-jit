@@ -15,6 +15,10 @@ require_relative "test_helper"
 # the source saying so.
 class TestReassociation < Minitest::Test
 
+  def setup
+    take_the_default_fastmath
+  end
+
   def row_sum (values, length, **licence)
     box = CArray.float64(1)
     kernel = CArray.jit_for(1, **licence) { |i|
@@ -103,7 +107,7 @@ class TestReassociation < Minitest::Test
   def test_the_schedule_is_in_the_source
     values = CArray.float64(16).seq(1)
     _, licensed = row_sum(values, 16)
-    _, serial = row_sum(values, 16, reassociate: false)
+    _, serial = row_sum(values, 16, fastmath: false)
 
     assert_match(/accumulator__p0/, licensed.c_source)
     assert_match(/accumulator__p3/, licensed.c_source)
@@ -226,12 +230,12 @@ class TestReassociation < Minitest::Test
     left = CArray.float64(2, 16).seq(1)
     right = CArray.float64(16, 2).seq(1)
     into = CArray.float64(2, 2)
-    previous = CArray::JIT.reassociate
+    previous = CArray::JIT.fastmath
     begin
-      CArray::JIT.reassociate = false
+      CArray::JIT.fastmath = false
       refuses_to_split contracted_kernel(left, right, into)
     ensure
-      CArray::JIT.reassociate = previous
+      CArray::JIT.fastmath = previous
     end
   end
 
@@ -245,12 +249,12 @@ class TestReassociation < Minitest::Test
     serial_sum = (0...length).inject(0.0) { |sum, k| sum + values[k] * weights[k] }
 
     split = CArray.jit_contract { |k| values[k] * weights[k] }[0]
-    previous = CArray::JIT.reassociate
+    previous = CArray::JIT.fastmath
     begin
-      CArray::JIT.reassociate = false
+      CArray::JIT.fastmath = false
       exact = CArray.jit_contract { |k| values[k] * weights[k] }[0]
     ensure
-      CArray::JIT.reassociate = previous
+      CArray::JIT.fastmath = previous
     end
 
     assert_bits_equal(serial_sum, exact)
@@ -264,17 +268,17 @@ class TestReassociation < Minitest::Test
 
   def test_the_process_default_can_be_turned_off
     values = CArray.float64(16).seq(1)
-    previous = CArray::JIT.reassociate
+    previous = CArray::JIT.fastmath
     begin
-      CArray::JIT.reassociate = false
+      CArray::JIT.fastmath = false
       _, kernel = row_sum(values, 16)
       refuses_to_split kernel
 
       # The call site still overrides it, in either direction.
-      _, asked = row_sum(values, 16, reassociate: true)
+      _, asked = row_sum(values, 16, fastmath: true)
       assert_match(/accumulator__p0/, asked.c_source)
     ensure
-      CArray::JIT.reassociate = previous
+      CArray::JIT.fastmath = previous
     end
   end
 

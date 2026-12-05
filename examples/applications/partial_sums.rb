@@ -99,12 +99,12 @@ puts format("  every one of the nine matches the Ruby loop bit for bit: %s",
 
 # The harmonic sum again, with the loop written inside the cell instead of
 # being the kernel's own.  That is a reduction, and a reduction's accumulator
-# may be split into partial sums: `reassociate: false` asks for the serial
+# may be split into partial sums: `fastmath: false` asks for the serial
 # order, and the default asks for the faster one, which by splitting the
 # accumulation is also what limits the cancellation.
-def harmonic (n, reassociate)
+def harmonic (n, fastmath)
   out = CScalar.float64() { 0.0 }
-  CArray.jit_for(1, reassociate: reassociate) { |c|
+  CArray.jit_for(1, fastmath: fastmath) { |c|
     total = 0.0
     (1..n).each { |k| total = total + 1.0 / (k * 1.0) }
     out[] = total
