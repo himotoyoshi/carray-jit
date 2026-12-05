@@ -37,7 +37,7 @@ Requires:
 - Ruby >= 3.2
 - CArray >= 3.1.0, < 3.2
 - A C compiler
-- Prism and Fiddle (both ship with Ruby; Fiddle is a bundled gem)
+- Prism and Fiddle, which RubyGems installs with this gem where Ruby does not ship them (Prism on Ruby 3.2)
 
 ## Example
 

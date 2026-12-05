@@ -32,10 +32,14 @@ Gem::Specification.new do |spec|
   spec.bindir        = "bin"
   spec.executables   = ["carray-jit"]
 
-  # The floor is the first CArray whose surface this release uses.  There is
-  # no ceiling: a kernel is compiled against the CArray it runs with, and the
-  # cache keeps the kernels of each CArray version apart.
+  # The floor is the first CArray whose surface this release uses.  The
+  # ceiling is the next minor: this gem reaches into CArray below its public
+  # methods (the expression tree, the address basis, the generator's source),
+  # and those may change with a minor version of CArray.
   spec.add_dependency "carray", ">= 3.1.0", "< 3.2"
+  # The block reader requires prism.  Ruby ships it from 3.3; on Ruby 3.2 it
+  # is a gem to install.  CArray depends on it too, with the same floor.
+  spec.add_dependency "prism", ">= 1.0"
   # fiddle ships as a bundled gem; depend on it explicitly so Ruby 3.5+ resolves it.
   # 1.1.1, which Ruby 3.2 ships, is the first with TYPE_UCHAR and the other
   # unsigned types.

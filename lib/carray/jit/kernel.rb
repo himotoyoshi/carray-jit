@@ -388,8 +388,7 @@ class CArray
         when 1 then raise ZeroDivisionError, "divided by 0"
         when 2 then raise IndexError, "index out of range"
         when 3 then raise ArgumentError,
-                            "min argument must be less than or equal to " \
-                            "max argument"
+                            CLAMP_BOUNDS_MESSAGE
         # Ruby's own wording names the value it could not compare, and the
         # slot carries a code rather than a number, so the reason is named
         # instead.  The class and the failure are Ruby's.
