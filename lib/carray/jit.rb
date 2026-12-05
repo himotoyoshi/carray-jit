@@ -413,7 +413,7 @@ class CArray
             "#{block.arity == 1 ? 'index' : 'indices'}; jit_init fills every " \
             "cell, so there is one index per axis"
     end
-    JIT.run(dim, block, reassociate, into: self)
+    JIT.run(shape, block, reassociate, into: self)
   end
 
   # @!endgroup
@@ -785,7 +785,7 @@ class CArray
         free, index_axes, type = probe
         shape = free.map do |index|
           extents = index_axes.fetch(index).map { |array, axis|
-            [arrays.fetch(array).dim[axis], array, axis]
+            [arrays.fetch(array).shape[axis], array, axis]
           }
           distinct = extents.map(&:first).uniq
           if distinct.size > 1
@@ -865,7 +865,7 @@ class CArray
         order = kernel.index_names + kernel.contracted_names
         order.map do |index|
           places = kernel.index_axes[index]
-          extents = places.map { |array, axis| [arrays.fetch(array).dim[axis], array, axis] }
+          extents = places.map { |array, axis| [arrays.fetch(array).shape[axis], array, axis] }
           distinct = extents.map(&:first).uniq
           if distinct.size > 1
             described = extents.map { |extent, array, axis|
@@ -908,7 +908,7 @@ class CArray
         return false if masked
         return false if arrays.empty? || arrays.size > Sweep::MAX_ARITY
         return false unless arrays.each_value.all? { |array|
-          array.ndim.zero? || array.dim == shape
+          array.ndim.zero? || array.shape == shape
         }
         walkable_in_place?(arrays.each_value)
       end
@@ -1004,15 +1004,15 @@ class CArray
                   "#{array.class}"
           end
         end
-        shape = arrays.first.dim
+        shape = arrays.first.shape
         arrays.each_with_index do |array, position|
-          next if array.dim == shape
+          next if array.shape == shape
           # Shapes are required to agree rather than broadcast: a stretched
           # axis has no neighbour to reach, so what a window would mean on one
           # is a question this does not have to answer yet.
           raise Unsupported,
                 "`#{windows.first}` has shape #{shape.inspect} and " \
-                "`#{windows[position]}` #{array.dim.inspect}; a stencil's " \
+                "`#{windows[position]}` #{array.shape.inspect}; a stencil's " \
                 "arrays have the same shape"
         end
 
@@ -1154,7 +1154,7 @@ class CArray
       def stencil_result (source, node, arrays, scalars, c_functions, windows,
                           shape, type, into)
         if into
-          unless into.is_a?(CArray) && into.dim == shape
+          unless into.is_a?(CArray) && into.shape == shape
             raise Unsupported,
                   "`into:` takes an array of the stencil's own shape " \
                   "#{shape.inspect}"
@@ -1489,9 +1489,9 @@ class CArray
         kernel.written_arrays.each do |name|
           next if name == MAP_RESULT
           written = arrays.fetch(name)
-          unless written.dim == shape
+          unless written.shape == shape
             raise Unsupported,
-                  "`#{name}` has shape #{written.dim.inspect}, but the " \
+                  "`#{name}` has shape #{written.shape.inspect}, but the " \
                   "expression covers #{shape.inspect}; a stretched array " \
                   "cannot be written to"
           end
@@ -1605,7 +1605,7 @@ class CArray
           value.is_a?(CScalar) ? value.refer(value.data_type, [1] * rank) : value
         }
         aligned = values.size == 1 ? values : CArray.broadcast(*values)
-        [arrays.keys.zip(aligned).to_h, aligned.first.dim]
+        [arrays.keys.zip(aligned).to_h, aligned.first.shape]
       end
 
       # An indexed kernel addresses what it is handed, so a CScalar among the

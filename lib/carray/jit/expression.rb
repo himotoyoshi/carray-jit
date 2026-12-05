@@ -74,14 +74,14 @@ class CArray
         # A shifted read reaches cells other than the one being written, so
         # over its own output it would read what it has just written.
         return false if aliased && shifted_leaves(plan).any? { |i| plan.leaves[i].equal?(out) }
-        return false unless out.dim == plan.dim
+        return false unless out.shape == plan.dim
         arrays = [out, *plan.leaves]
         writable = [true, *Array.new(plan.leaves.size, false)]
         Access.open(arrays, writable) do |bases|
           strided = strided_slots(arrays, bases) or return false
           kernel = kernel_for(plan, aliased, strided) or return false
           # Held here so that the buffers outlive the call.
-          dim = out.dim.pack("q*")
+          dim = out.shape.pack("q*")
           steps = strided.flat_map { |slot| slot_strides(bases, slot) }.pack("q*")
           constants = packed_constants(plan) or return false
           args = [out.elements]
@@ -240,7 +240,7 @@ class CArray
       def strided_slots (arrays, bases)
         slots = []
         bases.each_with_index do |basis, i|
-          return nil unless basis[:dim] == arrays[0].dim
+          return nil unless basis[:dim] == arrays[0].shape
           data, mask = i == 0 ? ["out", "out_mask"] : ["a#{i - 1}", "k#{i - 1}"]
           if i == 0
             return nil unless one_to_one?(basis[:strides], basis[:dim], basis[:bytes])

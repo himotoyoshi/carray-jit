@@ -327,7 +327,7 @@ class CArray
         shapes = []
         arrays.each do |array|
           return nil unless array.is_a?(CArray)
-          shapes << array.data_type << array.dim
+          shapes << array.data_type << array.shape
         end
         [shapes, bounds, border,
          @shape_scalar_names.map { |name| scalars[name] }]
@@ -518,7 +518,7 @@ class CArray
 
       def packed_extents (array_values)
         @extent_slots.map { |name, axis|
-          array_values.fetch(name).dim[axis]
+          array_values.fetch(name).shape[axis]
         }.pack("q*")
       end
 
@@ -577,7 +577,7 @@ class CArray
           # would otherwise have written by hand.
           if @dynamic_arrays.include?(name)
             starts << Array.new(array_rank(name), 0)
-            counts << array_values.fetch(name).dim.dup
+            counts << array_values.fetch(name).shape.dup
             next
           end
           @axis_uses.fetch(name).each do |walkers, pinned|
@@ -799,7 +799,7 @@ class CArray
       # before anything runs rather than read -- or written -- past its end.
       def verify_bounds (name, array, ranges, scalars)
         @axis_uses.fetch(name).each_with_index do |(walkers, pinned), axis|
-          extent = array.dim[axis]
+          extent = array.shape[axis]
 
           pinned_positions(pinned, scalars).each do |position|
             next if position >= 0 && position < extent
