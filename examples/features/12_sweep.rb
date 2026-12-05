@@ -1,10 +1,9 @@
 # Letting CArray drive the loop.
 #
 # An element-wise pass is the one shape that is a *sweep*: nothing reaches a
-# neighbour, nothing chooses an order.  So where this CArray has
-# `ca_call_cslab` (3.0.1 and later), jit_each hands it the compiled body
-# and lets it acquire the operands -- broadcasting them, ORing and propagating
-# the masks, and calling back a chunk at a time.
+# neighbour, nothing chooses an order.  So jit_each hands the compiled body to
+# CArray's `ca_call_cslab` and lets it acquire the operands -- broadcasting
+# them, ORing and propagating the masks, and calling back a chunk at a time.
 #
 # Nothing about the expression changes, and nothing here is written
 # differently.  What changes is who opens the arrays, and what that costs.
@@ -13,11 +12,7 @@ $LOAD_PATH.unshift(File.expand_path("../../lib", __dir__))
 require "carray/jit"
 require "benchmark"
 
-Sweep = CArray::JIT::Sweep
 Access = CArray::JIT::Access
-
-puts "this CArray has ca_call_cslab: #{Sweep.available?}"
-puts
 
 # The rank leaves the loop
 # ------------------------
