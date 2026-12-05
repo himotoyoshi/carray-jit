@@ -72,9 +72,7 @@ And, where they apply, the things most bugs here turn on:
 Please say which OS you are on even if the bug looks portable. Compilers
 differ in what they do with the same C, and this library generates C.
 
-Note that this gem moves with CArray and the surface is not settled
-until CArray 3.1: behaviour can change between releases. A change
-recorded in [CHANGELOG.md](CHANGELOG.md) is a change, not a bug. If a
+A change recorded in [CHANGELOG.md](CHANGELOG.md) is a change, not a bug. If a
 documented change breaks something for you, that is still worth an issue
 — say what it broke.
 

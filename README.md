@@ -6,10 +6,6 @@ This library was written to make explicit, cell-by-cell work on CArray arrays fa
 
 The block is read with Prism, translated to C if it falls inside that subset, compiled with the system C compiler and called through Fiddle. The compiled object is cached on disk, so a kernel is compiled once.
 
-## Status
-
-0.1.6 is the current release, and it still moves: behaviour can change between releases.
-
 ## Features
 
 - **A JIT compiler for C-level loops.** A block becomes one C function over CArray's own memory, built by the system C compiler and called through Fiddle.
