@@ -359,7 +359,9 @@ A loop that calls a math function is then vectorised like any other loop. Measur
 
 The answer is not the scalar function's answer. A vector form is correct to within a few units in the last place; the largest difference measured was 4, on `cos`. The cells at the end of a loop that do not fill a vector are computed by the scalar function, so the same input can give two different last bits depending on where in the array it sits. NaN, infinity, the sign and zero come out as the scalar function gives them.
 
-`fastmath: false` on `jit_for` and `jit_init`, and `CArray::JIT.fastmath = false` or `CARRAY_JIT_FASTMATH=0` for every kernel, ask for the scalar functions. `jit_each`, `jit_map`, `jit_stencil` and `jit_contract` take no `fastmath:` of their own and follow the process setting. A function made with `jit_function` is compiled with the scalar functions.
+`fastmath: false` on a call asks for the scalar functions in the kernel of that call. `jit_for`, `jit_init`, `jit_each`, `jit_map`, `jit_stencil` and `jit_contract` all take the keyword. A call without the keyword follows `CArray::JIT.fastmath`, which `CARRAY_JIT_FASTMATH=0` makes false for a whole process.
+
+`jit_function` takes the keyword too. It decides the math functions in the loops of the function when the function is called on its own, from Ruby or from a C library, and the answer is taken once, when the function is compiled. A kernel that calls the function compiles the body into itself, and there the kernel's `fastmath` decides.
 
 `fastmath` is these two things and no others. It does not assume that NaN and infinity are absent, and it does not fuse a multiply and an add into one rounding.
 
@@ -548,4 +550,4 @@ There is no BLAS for an arbitrary contraction, which is rather the point: this c
 
 Its sum is split into partial ones, as `jit_for`'s reduction is and as CArray's own reduce kernels are. A contraction is a sum with no loop written anywhere for its order to agree with -- the notation says which indices are summed and nothing about in what order -- so there is nothing being overridden, which is a weaker claim than the one `jit_for` makes over a loop somebody wrote. It is also the whole of the difference between a contraction and that loop: a 400 x 400 x 400 product took 47 ms serial against `jit_for`'s 16, and takes 16 split (`benchmark/contraction.rb`).
 
-`CArray::JIT.fastmath = false`, and `CARRAY_JIT_FASTMATH=0` for a whole process, ask for the serial order here as they do everywhere -- which is the order a Ruby loop takes, and what to use to compare one against the other. Unlike `jit_for`, `jit_contract` has no per-call licence: a contraction names no loop, so there is no loop at the call site to license.
+`CArray::JIT.fastmath = false`, and `CARRAY_JIT_FASTMATH=0` for a whole process, ask for the serial order here as they do everywhere -- which is the order a Ruby loop takes, and what to use to compare one against the other. `jit_contract(fastmath: false) { ... }` asks for it in one call.

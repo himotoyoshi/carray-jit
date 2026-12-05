@@ -224,8 +224,8 @@ Naming one axis names them all: the argument list is the result's axes and
 their order, so a parameter left at a single position is refused there as it is
 under the convention. No extent is given: each index's extent comes from the
 axes it addresses. The sum is split into partial sums, as `jit_for`'s reduction
-is -- `CArray::JIT.fastmath = false` is the serial order, and a contraction
-has no per-call licence of its own.
+is -- `fastmath: false` on the call, or `CArray::JIT.fastmath = false`, is
+the serial order.
 
 Assigning into an array of yours says where to put it and in what order its
 axes lie. It does **not** decide what is summed -- so `total[i] = a[i,k]` is
@@ -378,6 +378,7 @@ that was not asked.
 ```ruby
 CArray::JIT.fastmath          #=> true: split reductions, vector math functions
 CArray::JIT.fastmath = false  # the answer of the Ruby loop, in every kernel
+                              # whose call does not pass `fastmath:`
 
 CArray::JIT.cache_directory      #=> ~/.cache/carray-jit/<version>
 CArray::JIT.cache_root = "tmp/jit"   # this application keeps its own

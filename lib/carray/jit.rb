@@ -130,10 +130,13 @@ class CArray
   #
   # The block is read and compiled, never called, so it is not yielded to.
   #
+  # @param fastmath [Boolean, nil] whether the math functions may be the
+  #   vector forms, as {CArray.jit_for} says; `nil` defers to
+  #   {CArray::JIT.fastmath}.  There is no reduction here to split.
   # @return [CArray::JIT::CompiledKernel]
   # @raise [CArray::JIT::Unsupported] when the block falls outside the
   #   recognized subset, or names any parameter.
-  def self.jit_each (&block)
+  def self.jit_each (fastmath: nil, &block)
     unless block
       raise JIT::Unsupported, "jit_each needs a block"
     end
@@ -142,7 +145,7 @@ class CArray
             "this block names the arrays it reaches, so it takes no " \
             "parameters; for a loop that names its indices, see `jit_for`"
     end
-    JIT.run_over_whole_arrays(block)
+    JIT.run_over_whole_arrays(block, fastmath: fastmath)
   end
 
   # Returns a new array holding `block`'s value at every cell.
@@ -159,10 +162,11 @@ class CArray
   #
   # The block is read and compiled, never called, so it is not yielded to.
   #
+  # @param fastmath [Boolean, nil] as {CArray.jit_each}.
   # @return [CArray] a new array, typed from the block's value.
   # @raise [CArray::JIT::Unsupported] when the block falls outside the
   #   recognized subset, or names any parameter.
-  def self.jit_map (&block)
+  def self.jit_map (fastmath: nil, &block)
     unless block
       raise JIT::Unsupported, "jit_map needs a block"
     end
@@ -171,7 +175,7 @@ class CArray
             "this block names the arrays it reaches, so it takes no " \
             "parameters; for a loop that names its indices, see `jit_for`"
     end
-    JIT.run_over_whole_arrays(block, map: true)
+    JIT.run_over_whole_arrays(block, map: true, fastmath: fastmath)
   end
 
   # Returns a new array holding `block`'s value at every cell, computed from
@@ -213,11 +217,14 @@ class CArray
   #   block's value's.
   # @param into [CArray, nil] an array of yours to write into, which then
   #   decides the type.
+  # @param fastmath [Boolean, nil] as {CArray.jit_each}.  A sum over a
+  #   window stays in the order it was written.
   # @return [CArray] `into` when it is given, otherwise a new array.
   # @raise [CArray::JIT::Unsupported] when the block falls outside the
   #   recognized subset, when no array is given, or when both `type` and
   #   `into` are.
-  def self.jit_stencil (*arrays, border: :mask, type: nil, into: nil, &block)
+  def self.jit_stencil (*arrays, border: :mask, type: nil, into: nil,
+                        fastmath: nil, &block)
     unless block
       raise JIT::Unsupported, "jit_stencil needs a block"
     end
@@ -226,7 +233,7 @@ class CArray
             "jit_stencil takes the arrays its block has windows onto, as in " \
             "`CArray.jit_stencil(image) { |a| ... }`"
     end
-    JIT.run_stencil(arrays, block, border, type, into)
+    JIT.run_stencil(arrays, block, border, type, into, fastmath)
   end
 
   # Returns the contraction the block writes: a repeated index is summed.
@@ -282,18 +289,22 @@ class CArray
   #
   # The sum is split into partial ones, as `jit_for`'s reduction is: a
   # contraction says which indices are summed and nothing about the order, so
-  # there is no order here to override.  `CArray::JIT.fastmath = false`
-  # asks for the serial one, which is what a Ruby loop would take.
+  # there is no order here to override.  `fastmath: false` asks for the
+  # serial one, which is what a Ruby loop would take, and for the scalar
+  # math functions; without the keyword the call follows
+  # `CArray::JIT.fastmath`.
   #
   # The block is read and compiled, never called, so it is not yielded to.
   #
   # @param free_indices [Array<Symbol>] the result's axes, in order; empty to
   #   let the convention decide, which is an index appearing once.
+  # @param fastmath [Boolean, nil] as {CArray.jit_for}; `nil` defers to
+  #   {CArray::JIT.fastmath}.
   # @return [CArray, CArray::JIT::CompiledKernel] the allocated result when the block
   #   assigns into nothing, otherwise the compiled kernel.
   # @raise [CArray::JIT::Unsupported] when the block falls outside the
   #   recognized subset, or an index's axes disagree.
-  def self.jit_contract (*free_indices, &block)
+  def self.jit_contract (*free_indices, fastmath: nil, &block)
     unless block
       raise JIT::Unsupported, "jit_contract needs a block"
     end
@@ -310,7 +321,8 @@ class CArray
     end
     # Nothing named is the convention; naming none of them is a contraction
     # to a single number, and the two are different statements.
-    JIT.run_contraction(block, free_indices.empty? ? nil : free_indices)
+    JIT.run_contraction(block, free_indices.empty? ? nil : free_indices,
+                        fastmath)
   end
 
   # @!endgroup
@@ -346,14 +358,23 @@ class CArray
   # can be factored and named, and its address may be handed to a C library
   # that knows nothing about Ruby.
   #
+  # `fastmath:` says whether a math function in a loop of the body may be
+  # computed by its vector form, as {CArray.jit_for} says.  The answer is
+  # taken when the function is compiled, and it stays with the function.  It
+  # is about the function called on its own, from Ruby or from a C library.
+  # A kernel that calls the function compiles the body into itself, and
+  # there the kernel's own `fastmath` decides.
+  #
   # The block is read and compiled, never called, so it is not yielded to.
   #
   # @param prototype [String] the function's C declaration, as C writes it.
+  # @param fastmath [Boolean, nil] whether the math functions may be the
+  #   vector forms; `nil` defers to {CArray::JIT.fastmath}.
   # @return [CArray::JIT::CFunction]
   # @raise [CArray::JIT::Unsupported] when the block falls outside the
   #   recognized subset.
-  def self.jit_function (prototype, &block)
-    JIT.function(prototype, &block)
+  def self.jit_function (prototype, fastmath: nil, &block)
+    JIT.function(prototype, fastmath: fastmath, &block)
   end
 
   # Gives every cell of `self` the block's value at its indices, and returns
@@ -443,8 +464,9 @@ class CArray
       # It is two things.  A reduction's accumulator is split into partial
       # sums, in `jit_for`, `jit_init` and a contraction.  And in every
       # kernel, a math function is computed by its vector form where the C
-      # library has one (see VectorMath).  `jit_for` and `jit_init` take
-      # `fastmath:` per call; the other kernels follow this.
+      # library has one (see VectorMath).  Every `jit_` method that
+      # compiles a kernel, and `jit_function`, takes `fastmath:` per call;
+      # this is the answer for a call that does not say.
       #
       # False says "compute this exactly as the loop would" -- for a
       # compensated summation, or to check one against the other.
@@ -466,7 +488,7 @@ class CArray
       RESULT = :__contraction_result
 
       # @private
-      def run_contraction (block, free_indices = nil)
+      def run_contraction (block, free_indices = nil, fastmath = nil)
         node, source, origin = read_block(block)
         # An index named at the call site is not a parameter of the block, so
         # the block reaches for it the way it reaches for a captured value.
@@ -478,7 +500,8 @@ class CArray
           "and runs once per term, so a draw in it would be one per term " \
           "rather than one per cell of the result")
         contract(source, arrays, free_indices, node: node, origin: origin,
-                 scalars: scalars, c_functions: c_functions)
+                 scalars: scalars, c_functions: c_functions,
+                 fastmath: fastmath)
       end
 
       # Reads a block as a contraction and returns the terms it is a product
@@ -720,7 +743,8 @@ class CArray
       # is the same whatever recovered them, which is what lets
       # `contract_terms` reach it with a source it wrote itself.
       def contract (source, arrays, free_indices,
-                    node: nil, origin: nil, scalars: {}, c_functions: {})
+                    node: nil, origin: nil, scalars: {}, c_functions: {},
+                    fastmath: nil)
         result = allocate_result(source, node, arrays, scalars, free_indices,
                                  c_functions)
         arrays = arrays.merge(RESULT => result) if result
@@ -739,7 +763,7 @@ class CArray
                          # in is not something the caller wrote, so splitting
                          # the sum into partial ones does not change what the
                          # contraction means.  Same licence `jit_for` takes.
-                         fastmath: JIT.fastmath,
+                         fastmath: fastmath.nil? ? JIT.fastmath : fastmath,
                          free_indices: free_indices,
                          cell_names: cell_names(arrays))
 
@@ -989,7 +1013,7 @@ class CArray
       COMPUTED_BORDERS = [:zero, :clamp, :wrap].freeze
 
       # @private
-      def run_stencil (arrays, block, border, type, into)
+      def run_stencil (arrays, block, border, type, into, fastmath = nil)
         unless FRAME_BORDERS.include?(border) || COMPUTED_BORDERS.include?(border)
           raise Unsupported,
                 "`border:` is " \
@@ -1065,6 +1089,7 @@ class CArray
                          rank: shape.size,
                          windows: windows,
                          border: COMPUTED_BORDERS.include?(border) ? border : nil,
+                         vector_math: fastmath,
                          map: true,
                          result: MAP_RESULT)
 
@@ -1255,8 +1280,12 @@ class CArray
       RUN_PLAN_LIMIT = 8
 
       # @private
-      def run_over_whole_arrays (block, map: false)
+      def run_over_whole_arrays (block, map: false, fastmath: nil)
         node, source, origin = read_block(block)
+        # After the block is read, which is where another Ractor is refused:
+        # asking for the default writes this module's state.
+        fastmath = JIT.fastmath if fastmath.nil?
+        fastmath = fastmath ? true : false
         free, assigned = free_and_assigned_names(source, node)
         # One Binding for the three questions asked of it.  `Proc#binding`
         # allocates one every time it is asked, and this method is re-entered
@@ -1291,11 +1320,11 @@ class CArray
         # plan leaves to the call is what it has to: the operands themselves,
         # the views the broadcast makes of them, a generator's state, the
         # map's result, and the masks.
-        key = run_key(arrays, scalars, c_functions, randoms, map)
+        key = run_key(arrays, scalars, c_functions, randoms, map, fastmath)
         plan = key && found_run_plan(source, key)
         unless plan
           plan = plan_run(source, node, origin, arrays, scalars, c_functions,
-                          randoms, map)
+                          randoms, map, fastmath)
           keep_run_plan(source, key, plan) if key
         end
 
@@ -1376,6 +1405,7 @@ class CArray
       #
       # Then the type of each scalar, each C function's signature and each
       # generator's kind, which is what the kernel is compiled for of those.
+      # And the call's answer about `fastmath`, which decides the C.
       # Not a scalar's value: a clock or a coefficient changes every step,
       # and keying on it would miss on every call of the loop this is for.
       #
@@ -1385,8 +1415,8 @@ class CArray
       #
       # nil where a scalar is not one a kernel takes, so that the call is
       # refused where and as it always was rather than here.
-      def run_key (arrays, scalars, c_functions, randoms, map)
-        key = [map, arrays.size]
+      def run_key (arrays, scalars, c_functions, randoms, map, fastmath)
+        key = [map, fastmath, arrays.size]
         arrays.each do |name, array|
           rank = array.ndim
           key << name << array.data_type << rank << array.is_a?(CScalar) <<
@@ -1458,7 +1488,7 @@ class CArray
       # met here, before a plan exists, so a plan is only ever of a call that
       # ran.
       def plan_run (source, node, origin, arrays, scalars, c_functions,
-                    randoms, map)
+                    randoms, map, fastmath = nil)
         # An array the block only hands to a C function whole is not walked,
         # so the expression's shape has nothing to say about it -- and it has
         # a shape of its own that need not line up with anything.  Left in,
@@ -1511,6 +1541,7 @@ class CArray
                          randoms: randoms,
                          masked: masked,
                          rank: sweeping ? 1 : shape.size,
+                         vector_math: fastmath,
                          map: map,
                          result: map ? MAP_RESULT : nil)
 
@@ -1791,20 +1822,22 @@ class CArray
                    scalar_values:, c_functions: {}, masked: false, rank: nil,
                    steps: nil, contract: false, result: nil, map: false,
                    fastmath: nil, cell_names: [], windows: [], border: nil,
-                   free_indices: nil, randoms: {})
+                   free_indices: nil, randoms: {}, vector_math: nil)
         # A kernel that mentions UNDEF is a masked one whatever its arrays
         # carry, and deciding that here means no caller has to remember it.
         masked ||= mentions_undef(source, node)
         # `fastmath` is two things here.  A reduction is split into partial
         # sums only where the caller said true: `jit_for`, `jit_init` and a
-        # contraction pass their answer, and the other kernels say nothing
-        # and keep the serial accumulator.  The math.h functions in their
-        # vector forms are for every kernel, so a caller that says nothing
+        # contraction pass their answer as `fastmath`, and the other kernels
+        # leave it nil and keep the serial accumulator.  The math.h functions
+        # in their vector forms are for every kernel: those other kernels
+        # pass their answer as `vector_math`, and a caller that says nothing
         # follows the process.  The second is only true where there are such
         # forms, so that the key and the C are the same with and without it
         # everywhere else.
         reassociate = fastmath ? true : false
-        vector_math = fastmath.nil? ? JIT.fastmath : fastmath
+        vector_math = fastmath if vector_math.nil?
+        vector_math = JIT.fastmath if vector_math.nil?
         vector_math &&= VectorMath.available?
         key = [source, storage_types,
                scalar_values.transform_values { |value|

@@ -131,8 +131,8 @@ class TestFastmath < Minitest::Test
     CArray.jit_map { Math.exp(source * 0.1) }
   end
 
-  # `jit_map` takes no `fastmath:` of its own and follows the process.  The
-  # same block is called under both settings, so this is also what says a
+  # A call that does not say follows the process.  The same block is called
+  # under both settings, so this is also what says a
   # kernel compiled under one is not handed out under the other.
   def test_the_process_setting_reaches_the_other_kernels
     source = CArray.float64(1003) { |i| 0.001 + i * 0.0173 }
@@ -148,6 +148,115 @@ class TestFastmath < Minitest::Test
       assert_near expected, fast[i], "cell #{i}"
       assert_equal [fast[i]].pack("E"), [again[i]].pack("E"), "cell #{i}"
     end
+  end
+
+  def exact_bits? (source, result)
+    1003.times.all? { |i|
+      [Math.exp(source[i] * 0.1)].pack("E") == [result[i]].pack("E")
+    }
+  end
+
+  def assert_exponentials_near (source, result, what)
+    1003.times { |i|
+      assert_near Math.exp(source[i] * 0.1), result[i], "#{what}, cell #{i}"
+    }
+  end
+
+  def each_under (source, result, licence)
+    CArray.jit_each(fastmath: licence) { result = Math.exp(source * 0.1) }
+  end
+
+  # What a call says outranks the process, in both directions.
+  def test_jit_each_takes_the_licence_per_call
+    source = CArray.float64(1003) { |i| 0.001 + i * 0.0173 }
+    result = CArray.float64(1003)
+    CArray::JIT.fastmath = false
+    fast = each_under(source, result, true)
+    assert_equal VectorMath.available?, fast.c_source.include?("simd(")
+    assert_exponentials_near source, result, "jit_each"
+    CArray::JIT.fastmath = true
+    exact = each_under(source, result, false)
+    refute_includes exact.c_source, "simd("
+    assert exact_bits?(source, result)
+    # One block, two kernels: the plan of the one is not the other's.
+    again = each_under(source, result, true)
+    assert_same fast, again
+  end
+
+  def map_under (source, licence)
+    CArray.jit_map(fastmath: licence) { Math.exp(source * 0.1) }
+  end
+
+  def test_jit_map_takes_the_licence_per_call
+    source = CArray.float64(1003) { |i| 0.001 + i * 0.0173 }
+    CArray::JIT.fastmath = true
+    assert exact_bits?(source, map_under(source, false))
+    CArray::JIT.fastmath = false
+    assert_exponentials_near source, map_under(source, true), "jit_map"
+    assert exact_bits?(source, map_under(source, nil))
+  end
+
+  def test_jit_stencil_takes_the_licence_per_call
+    source = CArray.float64(1003) { |i| 0.001 + i * 0.0173 }
+    CArray::JIT.fastmath = true
+    exact = CArray.jit_stencil(source, border: :clamp, fastmath: false) { |w|
+      Math.exp(w[0] * 0.1)
+    }
+    assert exact_bits?(source, exact)
+    CArray::JIT.fastmath = false
+    fast = CArray.jit_stencil(source, border: :clamp, fastmath: true) { |w|
+      Math.exp(w[0] * 0.1)
+    }
+    assert_exponentials_near source, fast, "jit_stencil"
+  end
+
+  # A contraction takes both halves: the order of the sum and the functions.
+  def test_jit_contract_takes_the_licence_per_call
+    left = CArray.float64(1003) { |i| 0.001 + i * 0.0173 }
+    right = CArray.float64(1003) { |i| 1.0 / (i + 1) }
+    serial = 0.0
+    1003.times { |k| serial += Math.exp(left[k] * 0.1) * right[k] }
+    CArray::JIT.fastmath = true
+    exact = CArray.jit_contract(fastmath: false) { |k|
+      Math.exp(left[k] * 0.1) * right[k]
+    }
+    assert_equal [serial].pack("E"), [exact[0]].pack("E")
+    CArray::JIT.fastmath = false
+    fast = CArray.jit_contract(fastmath: true) { |k|
+      Math.exp(left[k] * 0.1) * right[k]
+    }
+    assert_in_epsilon serial, fast[0], 1.0e-12
+  end
+
+  def exponential_function (licence)
+    CArray.jit_function("void (*)(double *out, const double *x, int64_t n)",
+                        fastmath: licence) { |out, x, n|
+      i = 0
+      while i < n
+        out[i] = Math.exp(x[i] * 0.1)
+        i += 1
+      end
+    }
+  end
+
+  # A function compiled on its own has loops of its own.  The answer is
+  # taken when it is compiled and stays with it.
+  def test_a_function_takes_the_licence_when_it_is_compiled
+    source = CArray.float64(1003) { |i| 0.001 + i * 0.0173 }
+    result = CArray.float64(1003)
+    CArray::JIT.fastmath = false
+    fast = exponential_function(true)
+    exact = exponential_function(nil)
+    CArray::JIT.fastmath = true
+    assert_equal VectorMath.available?, fast.c_source.include?("simd(")
+    refute_includes exact.c_source, "simd("
+    fast.call(result, source, 1003)
+    assert_exponentials_near source, result, "function"
+    exact.call(result, source, 1003)
+    assert exact_bits?(source, result)
+    # Where there are no vector forms the two are one function.
+    assert_same fast, exact unless VectorMath.available?
+    assert_same fast, exponential_function(true)
   end
 
 end

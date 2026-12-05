@@ -1226,7 +1226,8 @@ class CArray
       # what it does is the arrangement that breaks quietly.
       attr_accessor :call_provider
 
-      def function (prototype, declared_parameters: nil, &block)
+      def function (prototype, declared_parameters: nil, fastmath: nil,
+                    &block)
         refuse_outside_the_main_ractor
         unless block
           raise Unsupported,
@@ -1235,8 +1236,15 @@ class CArray
                 "`CArray.jit_extern(#{prototype.inspect})`"
         end
         name, return_type, parameters = CDeclaration.parse(prototype)
+        # The vector forms of the math functions, for the function compiled
+        # on its own.  A caller that says nothing follows the process, as a
+        # kernel does, and the answer is only true where there are such
+        # forms, so that the key and the symbol are the same with and
+        # without it everywhere else.
+        vector_math = fastmath.nil? ? JIT.fastmath : fastmath
+        vector_math = (vector_math && VectorMath.available?) ? true : false
         compile_c_function(prototype, name, return_type, parameters, block,
-                           declared_parameters)
+                           declared_parameters, vector_math)
       end
 
       # One window over several functions, for a call that is handed more
@@ -1388,7 +1396,7 @@ class CArray
       end
 
       def compile_c_function (prototype, name, return_type, parameters, block,
-                              declared_parameters = nil)
+                              declared_parameters = nil, vector_math = false)
         node, source, origin = read_block(block)
         # A function this body calls is pasted into it, so which one it is
         # belongs in the key beside the body's own text.  Two blocks spelled
@@ -1402,12 +1410,15 @@ class CArray
         called = called_functions(source, node, block, name)
         key = [source, return_type.text, parameters.map(&:text), name,
                declared_parameters, called.values.map(&:kernel_key)]
+        # Added only where it is true, so that every key and every symbol
+        # made without the vector forms is what it was.
+        key << :vector_math if vector_math
         found = function_registry[key]
         return found if found
         function_registry[key] =
           build_c_function(prototype, name, return_type, parameters,
                       source, node, origin, block, function_symbol(name, key),
-                      called, declared_parameters)
+                      called, declared_parameters, vector_math)
       end
 
       # The compiled functions the block reaches for, by the name it reaches
@@ -1461,7 +1472,7 @@ class CArray
 
       def build_c_function (prototype, name, return_type, parameters,
                        source, node, origin, block, symbol, called = {},
-                       declared_parameters = nil)
+                       declared_parameters = nil, vector_math = false)
         # A function is a function of its parameters.  Whatever else the block
         # reaches for is refused, and the reason differs by what it is -- so
         # the captures are looked at before the body is walked, or the body
@@ -1556,7 +1567,8 @@ class CArray
         generator = CGenerator.new(analyzer, {}, assignment.scalar_types,
                                    c_functions: called,
                                    origin: origin, block_source: source,
-                                   scalar_parameters: types.keys)
+                                   scalar_parameters: types.keys,
+                                   vector_math: vector_math)
         c_source = generator.generate_function(
           symbol, names, parameters, return_type.text, return_type.computation)
         # A signature carrying a complex by value gets a second entry point
