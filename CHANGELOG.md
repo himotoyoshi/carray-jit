@@ -37,6 +37,57 @@ version you have and a newer one.
      a release needs is said in the gemspec, and an entry says so only
      when the answer changes. -->
 
+## 0.2.0
+
+- New: under `fastmath`, a math function in a kernel (`Math.exp`,
+  `Math.log`, `Math.sin`, `**` with real operands and the others the C
+  library covers) is computed by its vector form on x86_64 Linux with
+  glibc. The answer can differ from `Math`'s in the last few bits; NaN
+  and infinity are computed as they were. `fastmath: false` on the call,
+  or `CARRAY_JIT_FASTMATH=0` for the process, asks for the scalar
+  functions. Nothing changes on other platforms.
+
+- New: `jit_each`, `jit_map`, `jit_stencil`, `jit_contract` and
+  `jit_function` take `fastmath:`, as `jit_for` and `jit_init` do. A
+  call without the keyword follows `CArray::JIT.fastmath`, as before.
+
+- New: `jit_stencil` computes an array that is narrower than the window
+  under `border: :zero`, `:clamp` and `:wrap`; it was refused. Under
+  `:mask` and `:skip` such an array is still refused, because no cell of
+  it would be computed.
+
+- Change: `reassociate` is now `fastmath`. Write `fastmath:` for the
+  keyword `reassociate:` of `jit_for` and `jit_init`,
+  `CArray::JIT.fastmath` for `CArray::JIT.reassociate`, and
+  `CARRAY_JIT_FASTMATH` for the environment variable
+  `CARRAY_JIT_REASSOCIATE`. The old keyword and the old method raise,
+  and the old variable is not read. The default is still true.
+
+- Change: a C function called from Ruby with `call`, or through
+  `jit_call`, refuses an argument it cannot take. A pointer parameter
+  takes a CArray, `nil` for a null pointer, or an address object;
+  anything else raises `TypeError`, and so does `nil` for a pointer the
+  body indexes without asking whether one came. An Integer outside the
+  range of its parameter raises `RangeError`; it was wrapped. A number
+  or `nil` for such a pointer used to stop the process.
+
+- Change: kernels and C functions are compiled with `-march=native`
+  where CArray itself was built with it, so they may use every
+  instruction of the machine they run on. Set `CARRAY_MARCH_NATIVE=0`
+  before the gem is loaded to compile without it.
+
+- Change: kernels are compiled with `-fno-math-errno`, as CArray is.
+  With gcc a loop that calls `Math.sqrt` is now vectorised. The answers
+  are the same.
+
+- Change: a `jit_` method called in a Ractor other than the main one
+  raises `CArray::JIT::Unsupported`, saying that kernels are compiled
+  and called in the main Ractor only. It raised
+  `Ractor::IsolationError`.
+
+- Change: `CArray#dim`, which CArray marks as deprecated, is no longer
+  called. No answer changes.
+
 ## 0.1.8
 
 - Change: a local array in a block is made under the width names,
