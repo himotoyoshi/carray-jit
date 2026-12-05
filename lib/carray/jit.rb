@@ -1065,7 +1065,7 @@ class CArray
           raise Unsupported,
                 "the window reaches #{reach.inspect} and the arrays are " \
                 "#{shape.inspect}, so there is no cell where the window is " \
-                "inside the array"
+                "inside the array; a stencil needs one under every `border:`"
         end
         # Writing into an array a window reads is not a pass over the array:
         # a cell written here is a neighbour a later cell reads, so what comes
