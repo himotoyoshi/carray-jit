@@ -2,7 +2,9 @@
 
 Ten entry points: the nine `jit_` methods this gem puts on `CArray`, and
 `CArray.fuse`, which is CArray's own and gets the compiler from this gem being
-installed. Every example here runs as written.
+installed. The examples are fragments: the arrays and numbers they name (`a`,
+`b`, `out`, `rows`, ...) are defined around them, and `...` stands for code
+left out.
 
 ## Which one
 
@@ -124,7 +126,7 @@ calls, not methods on the array -- `w.sum` is refused.
 | `sort(w)` | a **statement** | ascending, in place, NaN last. A network up to 16 cells, an insertion sort above |
 
 ```ruby
-median = CArray.jit_for(rows) { |i|
+CArray.jit_for(rows) { |i|                  # the median of each row
   w = CArray.float64(9)
   (0...9).each { |k| w[k] = a[i, k] }
   sort(w)
